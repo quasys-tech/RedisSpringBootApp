@@ -1,8 +1,8 @@
 # ==============================================================================
 # Aşama 1: Derleme (Builder Stage)
-# Multi-stage build ile kaynak kodlar Maven ile derlenir ve Spring Boot katmanlarına ayrılır.
+# Multi-stage build ile kaynak kodlar Maven ve Java 21 ile derlenir ve Spring Boot katmanlarına ayrılır.
 # ==============================================================================
-FROM maven:3.9.9-eclipse-temurin-17-alpine AS builder
+FROM maven:3.9.9-eclipse-temurin-21-alpine AS builder
 
 WORKDIR /workspace
 
@@ -19,10 +19,10 @@ RUN java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destina
 
 # ==============================================================================
 # Aşama 2: Çalışma Zamanı (Runtime Stage)
-# glibc tabanlı JRE imajı: Netty native epoll (TCP_USER_TIMEOUT) Alpine/musl üzerinde yüklenmez.
+# glibc tabanlı Java 21 JRE imajı: Netty native epoll (TCP_USER_TIMEOUT) Alpine/musl üzerinde yüklenmez.
 # OpenShift Security Context Constraints (SCC) uyumlu.
 # ==============================================================================
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:21-jre
 
 WORKDIR /app
 

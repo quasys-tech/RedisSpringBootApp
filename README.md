@@ -83,6 +83,7 @@ Redis Enterprise veritabanları iki farklı mimaride çalışabilir:
 
 ### Gereksinimler
 * Java 21 (build'in `java.version` değeri)
+* Spring Boot 4.2.0 (Lettuce 7.8, Spring Data Redis 4.2, Jackson 3)
 * Maven 3.9+
 
 ### Derleme (Build)

@@ -189,9 +189,25 @@ class ShippedConfigTest {
             }
         }
         assertThat(lastFrom).as("FROM line in Dockerfile").isNotNegative();
-        assertThat(lines.get(lastFrom).strip()).isEqualTo("FROM eclipse-temurin:17-jre");
+        assertThat(lines.get(lastFrom).strip()).isEqualTo("FROM eclipse-temurin:21-jre");
         assertThat(lines).contains("EXPOSE 8080 8081");
         assertThat(lines.subList(lastFrom, lines.size())).noneMatch(line -> line.contains("alpine"));
+    }
+
+    @Test
+    void builderImageUsesJava21() throws IOException {
+        List<String> lines = Files.readAllLines(Path.of("Dockerfile"), StandardCharsets.UTF_8);
+        String firstFrom = lines.stream().filter(line -> line.startsWith("FROM ")).findFirst().orElse("");
+        assertThat(firstFrom.strip()).isEqualTo("FROM maven:3.9.9-eclipse-temurin-21-alpine AS builder");
+    }
+
+    @Test
+    void readmeNamesBootVersionOfBuild() throws IOException {
+        Matcher matcher = Pattern.compile("<parent>[\\s\\S]*?<version>\\s*([^<\\s]+)\\s*</version>")
+                .matcher(Files.readString(Path.of("pom.xml"), StandardCharsets.UTF_8));
+        assertThat(matcher.find()).as("<parent><version> in pom.xml").isTrue();
+
+        assertThat(readme()).contains("Spring Boot " + matcher.group(1)).doesNotContain("Spring Boot 3");
     }
 
     @Test
