@@ -167,6 +167,7 @@ public class RedisConfiguration {
      * - TLS/SSL & SNI (Server Name Indication) configuration for OpenShift/Ingress routes.
      * - Cluster topology refresh (adaptive triggers and periodic refresh) for seamless failover.
      * - Auto-reconnect and ping-before-activate to ensure healthy connections.
+     * - While disconnected, commands fail at once instead of piling up in memory; the cache falls back to source.
      */
     @Bean
     public LettuceClientConfigurationBuilderCustomizer lettuceClientConfigurationBuilderCustomizer(
@@ -245,6 +246,7 @@ public class RedisConfiguration {
                         .socketOptions(socketOptions)
                         .autoReconnect(properties.isAutoReconnect())
                         .pingBeforeActivateConnection(properties.isPingBeforeActivate())
+                        .disconnectedBehavior(ClientOptions.DisconnectedBehavior.REJECT_COMMANDS)
                         .topologyRefreshOptions(topologyRefreshOptions);
 
                 if (sslOptions != null) {
@@ -258,7 +260,8 @@ public class RedisConfiguration {
                         .protocolVersion(protocolVersion)
                         .socketOptions(socketOptions)
                         .autoReconnect(properties.isAutoReconnect())
-                        .pingBeforeActivateConnection(properties.isPingBeforeActivate());
+                        .pingBeforeActivateConnection(properties.isPingBeforeActivate())
+                        .disconnectedBehavior(ClientOptions.DisconnectedBehavior.REJECT_COMMANDS);
 
                 if (sslOptions != null) {
                     clientOptionsBuilder.sslOptions(sslOptions);
