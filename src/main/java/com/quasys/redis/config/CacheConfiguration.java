@@ -8,6 +8,7 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.interceptor.CacheErrorHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.cache.BatchStrategies;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.cache.RedisCacheWriter;
@@ -29,12 +30,15 @@ import java.util.Map;
  * 3. Graceful degradation via custom CacheErrorHandler: if Redis is temporarily unreachable,
  *    cache errors are logged instead of throwing exceptions, allowing business requests to succeed.
  * 4. Structured key prefixing and JSON value serialization.
+ * 5. Clearing a cache uses incremental SCAN (batch 1000), never KEYS.
  */
 @Configuration
 @EnableCaching
 public class CacheConfiguration implements CachingConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(CacheConfiguration.class);
+
+    static final int CLEAR_SCAN_BATCH_SIZE = 1000;
 
     private final RedisConfigurationProperties properties;
 
@@ -44,7 +48,8 @@ public class CacheConfiguration implements CachingConfigurer {
 
     @Bean
     public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory) {
-        return createCacheManager(RedisCacheWriter.nonLockingRedisCacheWriter(connectionFactory));
+        return createCacheManager(RedisCacheWriter.nonLockingRedisCacheWriter(
+                connectionFactory, BatchStrategies.scan(CLEAR_SCAN_BATCH_SIZE)));
     }
 
     /**
