@@ -18,6 +18,16 @@ spring:
       cache-null-values: false # Best Practice: do not cache nulls unless specifically desired
       use-key-prefix: true
 
+  # SSL bundle 'redis': the CA that signs the Redis server certificate, as a PEM file.
+  # Blank REDIS_SSL_CA_FILE uses the JVM default trust store. A file path (for example
+  # /etc/redis-tls/ca.crt, mounted from a Secret) trusts only that CA.
+  ssl:
+    bundle:
+      pem:
+        redis:
+          truststore:
+            certificate: ${REDIS_SSL_CA_FILE:}
+
   # Unified Redis configuration (Single place, no duplicate blocks)
   data:
     redis:
@@ -47,7 +57,15 @@ spring:
         enabled: ${REDIS_SSL_ENABLED:true} # TLS aktif (OpenShift router için zorunlu)
         use-sni: ${REDIS_SSL_USE_SNI:true} # SNI (Server Name Indication) gönderimi
         sni-server-name: ${REDIS_SSL_SNI_SERVER_NAME:} # Boş bırakılırsa otomatik olarak host adını kullanır
-        disable-peer-verification: ${REDIS_SSL_DISABLE_PEER_VERIFY:true} # Test ortamlarındaki self-signed/dahili OCP CA için doğrulama atlama
+        # Peer verification is on by default. The server chain is checked against the CA in the SSL
+        # bundle 'redis' below (REDIS_SSL_CA_FILE), or against the JVM trust store when that is blank.
+        # The bundle name is fixed: Boot fails on a blank spring.data.redis.ssl.bundle.
+        bundle: redis
+        # REDIS_SSL_VERIFY_HOSTNAME=false is for server certificates that do not carry the route
+        # hostname: the certificate chain is still verified, only the hostname check is skipped.
+        verify-hostname: ${REDIS_SSL_VERIFY_HOSTNAME:true}
+        # true turns off all certificate checks (throwaway test setups only); every startup logs a WARN.
+        disable-peer-verification: ${REDIS_SSL_DISABLE_PEER_VERIFY:false}
 
       # Lettuce Bağlantı Havuzu (Pool) - Configurable (true/false)
       lettuce:

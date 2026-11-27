@@ -5,12 +5,14 @@ import io.lettuce.core.SocketOptions;
 import io.lettuce.core.cluster.ClusterClientOptions;
 import io.lettuce.core.cluster.ClusterTopologyRefreshOptions;
 import io.lettuce.core.SslOptions;
-import io.netty.handler.ssl.util.InsecureTrustManagerFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.data.redis.LettuceClientConfigurationBuilderCustomizer;
 import org.springframework.boot.autoconfigure.data.redis.RedisConnectionDetails;
 import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.ssl.SslBundle;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -130,6 +132,36 @@ public class RedisConfiguration {
     }
 
     /**
+     * Resolves how the Redis server's TLS certificate is verified and logs the active mode once.
+     * The CA comes from the SSL bundle named by {@code spring.data.redis.ssl.bundle} when that bundle
+     * has a trust store (a PEM CA file), otherwise from the JVM default trust store.
+     */
+    @Bean
+    public RedisTlsSettings redisTlsSettings(RedisProperties redisProperties, ObjectProvider<SslBundles> sslBundles) {
+        String bundleName = redisProperties.getSsl().getBundle();
+        SslBundle trustBundle = StringUtils.hasText(bundleName) ? sslBundles.getObject().getBundle(bundleName) : null;
+        RedisTlsSettings settings = RedisTlsSettings.resolve(properties.getSsl(), trustBundle, bundleName);
+
+        if (!isSslEnabled(redisProperties)) {
+            log.info("Redis TLS is disabled; the connection is plaintext.");
+        } else if (settings.mode() == RedisTlsMode.NONE) {
+            log.warn("Redis TLS peer verification is DISABLED: the connection is unverified.");
+        } else if (settings.mode() == RedisTlsMode.FULL) {
+            log.info("Redis TLS verification mode: FULL (certificate chain and hostname), trust: {}",
+                    settings.trustSource());
+        } else {
+            log.info("Redis TLS verification mode: CHAIN_ONLY (certificate chain only, hostname not checked), "
+                    + "trust: {}", settings.trustSource());
+        }
+        return settings;
+    }
+
+    private boolean isSslEnabled(RedisProperties redisProperties) {
+        return properties.getSsl().isEnabled()
+                || (redisProperties.getSsl() != null && redisProperties.getSsl().isEnabled());
+    }
+
+    /**
      * Customizes Lettuce client configuration with production best practices:
      * - Socket keep-alive to avoid connection drops across firewalls/proxies.
      * - TLS/SSL & SNI (Server Name Indication) configuration for OpenShift/Ingress routes.
@@ -138,19 +170,17 @@ public class RedisConfiguration {
      */
     @Bean
     public LettuceClientConfigurationBuilderCustomizer lettuceClientConfigurationBuilderCustomizer(
-            RedisProperties redisProperties) {
+            RedisProperties redisProperties, RedisTlsSettings tlsSettings) {
         return clientConfigurationBuilder -> {
             log.info("Configuring Lettuce client with production best practices...");
 
             // Determine SSL requirement from spring.data.redis.ssl
-            boolean isSsl = properties.getSsl().isEnabled()
-                    || (redisProperties.getSsl() != null && redisProperties.getSsl().isEnabled());
+            boolean isSsl = isSslEnabled(redisProperties);
 
             if (isSsl) {
                 log.info("Enabling SSL/TLS for Redis connection.");
                 var sslBuilder = clientConfigurationBuilder.useSsl();
-                if (properties.getSsl().isDisablePeerVerification()) {
-                    log.warn("Disabling SSL peer verification for Redis connection (test / self-signed certificate mode).");
+                if (tlsSettings.mode() == RedisTlsMode.NONE) {
                     sslBuilder.disablePeerVerification();
                 }
             }
@@ -183,8 +213,10 @@ public class RedisConfiguration {
                     }
                 }
 
-                if (properties.getSsl().isDisablePeerVerification()) {
-                    sslOptionsBuilder.trustManager(InsecureTrustManagerFactory.INSTANCE);
+                // Bundle CA or JVM trust store, wrapped for chain-only mode. Boot applies
+                // spring.data.redis.ssl.bundle to ClientOptions, but this customizer replaces them.
+                if (tlsSettings.trustManagerFactory() != null) {
+                    sslOptionsBuilder.trustManager(tlsSettings.trustManagerFactory());
                 }
 
                 sslOptions = sslOptionsBuilder.build();

@@ -174,7 +174,15 @@ public class RedisConfigurationProperties {
         private boolean enabled = true;
         private boolean useSni = true;
         private String sniServerName;
-        private boolean disablePeerVerification = true;
+        /**
+         * Turns off all certificate checks. For throwaway test setups only; logs a WARN on every startup.
+         */
+        private boolean disablePeerVerification = false;
+        /**
+         * Checks that the server certificate matches the hostname. Set to false for server certificates
+         * that do not carry the route hostname; the certificate chain is still verified.
+         */
+        private boolean verifyHostname = true;
 
         public boolean isEnabled() {
             return enabled;
@@ -206,6 +214,14 @@ public class RedisConfigurationProperties {
 
         public void setDisablePeerVerification(boolean disablePeerVerification) {
             this.disablePeerVerification = disablePeerVerification;
+        }
+
+        public boolean isVerifyHostname() {
+            return verifyHostname;
+        }
+
+        public void setVerifyHostname(boolean verifyHostname) {
+            this.verifyHostname = verifyHostname;
         }
     }
 
