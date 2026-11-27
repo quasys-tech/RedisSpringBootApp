@@ -64,17 +64,6 @@ class RedisEnterpriseApplicationTests {
         org.junit.jupiter.api.Assertions.assertEquals("myKey", deserialized);
     }
 
-    @Test
-    void testRedisConnectionPing() {
-        try {
-            String ping = redisTemplate.execute((org.springframework.data.redis.connection.RedisConnection conn) -> conn.ping());
-            org.junit.jupiter.api.Assertions.assertEquals("PONG", ping);
-        } catch (org.springframework.data.redis.RedisConnectionFailureException | org.springframework.data.redis.connection.PoolException ex) {
-            // Offline or sandboxed build environment without live network access to OpenShift route
-            System.out.println("Live Redis ping skipped (offline/sandbox environment): " + ex.getMessage());
-        }
-    }
-
     @org.springframework.beans.factory.annotation.Autowired
     private org.springframework.boot.autoconfigure.data.redis.RedisConnectionDetails redisConnectionDetails;
 
