@@ -24,6 +24,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -93,6 +95,40 @@ class ShippedConfigTest {
                 .findFirst().orElseThrow(() -> new AssertionError("No volumeMount redis-ca"));
         assertThat(mount.get("mountPath")).isEqualTo("/etc/redis-tls");
         assertThat(mount.get("readOnly")).isEqualTo(true);
+    }
+
+    @Test
+    void readmeNamesBuildJavaVersion() throws IOException {
+        Matcher matcher = Pattern.compile("<java\\.version>\\s*([^<\\s]+)\\s*</java\\.version>")
+                .matcher(Files.readString(Path.of("pom.xml"), StandardCharsets.UTF_8));
+        assertThat(matcher.find()).as("<java.version> in pom.xml").isTrue();
+
+        String readme = readme();
+        assertThat(readme).contains("Java " + matcher.group(1)).doesNotContain("Java 21");
+    }
+
+    @Test
+    void readmeHasNoLocalFileLinks() throws IOException {
+        assertThat(readme()).doesNotContain("file://");
+    }
+
+    @Test
+    void readmeDocumentsResp3Default() throws IOException {
+        String readme = readme();
+        String protocolRow = readme.lines()
+                .filter(line -> line.startsWith("| `REDIS_PROTOCOL`"))
+                .findFirst().orElseThrow(() -> new AssertionError("No REDIS_PROTOCOL row in README"));
+        assertThat(protocolRow.strip()).endsWith("`RESP3` |");
+        assertThat(readme).contains("+hello").contains("+client|setinfo").doesNotContain("RESP2 önerilir");
+    }
+
+    @Test
+    void readmeUsesPlaceholdersForConnectionValues() throws IOException {
+        assertThat(readme()).doesNotContain("ocp-qua-test").doesNotContain("quasysuser");
+    }
+
+    private static String readme() throws IOException {
+        return Files.readString(Path.of("README.md"), StandardCharsets.UTF_8);
     }
 
     private static Map<String, Object> loadSingle(String path) throws IOException {

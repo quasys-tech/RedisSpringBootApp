@@ -26,7 +26,14 @@ Müşterilerinize doğrudan sunabileceğiniz, üretime hazır (production-ready)
 OpenShift Container Platform (OCP) ve bulut ortamlarındaki Ingress/HAProxy router'lar üzerinden TLS ile Redis Enterprise'a bağlanırken:
 * **`use-sni: true`**: İstemci, TLS ClientHello el sıkışması sırasında hedef sunucu adını (`SNIHostName`) iletir. OpenShift HAProxy Router'ın trafiği doğru Redis servisine yönlendirebilmesi için bu **zorunludur**.
 * **`sni-server-name`**: Boş bırakıldığında otomatik olarak `host` adı kullanılır; özel Ingress tanımları için manuel de verilebilir.
-* **`disable-peer-verification`**: Kurumsal test ortamlarında dahili CA veya self-signed sertifika kullanılıyorsa sertifika zincir hatası almamak için opsiyonel olarak devre dışı bırakılabilir.
+* **Sertifika doğrulaması varsayılan olarak açıktır**: Sunucu sertifika zinciri ve hostname kontrol edilir (`FULL` modu).
+* **CA sertifikası (`REDIS_SSL_CA_FILE`)**: Boş bırakılırsa zincir JVM varsayılan trust store'una göre doğrulanır. Dahili/kurumsal bir CA kullanılıyorsa:
+  1. CA sertifikasını (PEM) `ocp/01-secret.yaml` içindeki `redis-demo-ca` Secret'ına `ca.crt` olarak koyun.
+  2. Deployment bu Secret'ı `/etc/redis-tls` dizinine mount eder (`optional: true`, Secret yoksa pod yine başlar).
+  3. ConfigMap'te `REDIS_SSL_CA_FILE=/etc/redis-tls/ca.crt` yapın. Dosya Spring SSL bundle'ı `redis` üzerinden yüklenir ve **yalnızca bu CA'ya güvenilir**.
+* **`REDIS_SSL_VERIFY_HOSTNAME=false` (chain-only)**: Sunucu sertifikası Route hostname'ini içermiyorsa (Redis Enterprise route sertifikalarında sık görülür) kullanın. Sertifika zinciri yine doğrulanır, yalnızca hostname kontrolü atlanır.
+* **`REDIS_SSL_DISABLE_PEER_VERIFY=true`**: Tüm sertifika kontrollerini kapatır. Yalnızca geçici test kurulumları içindir; her açılışta `WARN` loglanır: `Redis TLS peer verification is DISABLED: the connection is unverified.`
+* **Aktif modu görmek için** açılış logundaki satıra bakın, örneğin: `Redis TLS verification mode: FULL (certificate chain and hostname), trust: PEM CA from SSL bundle 'redis'` (chain-only modunda `CHAIN_ONLY`, CA verilmediyse `trust: JVM default trust store`).
 
 ### 3. Redis Enterprise Endpoint & Cluster Desteği
 Redis Enterprise veritabanları iki farklı mimaride çalışabilir:
@@ -37,6 +44,11 @@ Redis Enterprise veritabanları iki farklı mimaride çalışabilir:
      * `enablePeriodicRefresh(30s)`: Periyodik arka plan yenilemesi sağlar.
      * `dynamicRefreshSources(true)`: Kümedeki tüm düğümleri topoloji keşfinde kullanır.
 
+**Hangi mod ne zaman?**
+* `REDIS_CLUSTER_NODES` boşsa uygulama **tekil endpoint (proxy) modunda** çalışır ve açılışta `Single endpoint / Standalone proxy mode is configured.` loglar. Repodaki ConfigMap bu değeri boş bırakır.
+* Cluster modu **yalnızca OpenShift cluster'ı içinde çalışan istemciler** ve **OSS Cluster API açık** veritabanları içindir.
+* Route arkasında cluster modu çalışmaz: cluster topolojisi shard'ların dahili adreslerini döndürür, cluster dışındaki istemciler bu adreslere ulaşamaz ve Route trafiği yalnızca tekil endpoint'e iletir.
+
 ### 4. `spring.data.redis.database` Nedir? (Neden Enterprise'da Her Zaman 0 Olmalı?)
 * **Klasik Standalone Redis'te (OSS)** 0-15 arası numaralandırılmış 16 mantıksal veritabanı bulunur (`SELECT 1` komutu).
 * **Redis Cluster ve Redis Enterprise'da** mimari sharding üzerine kurulu olduğu için **çoklu veritabanı (multi-database) DESTEKLENMEZ**. `SELECT` komutu yasaktır.
@@ -46,18 +58,28 @@ Redis Enterprise veritabanları iki farklı mimaride çalışabilir:
 ### 5. Spring Cache Abstraction Best Practices
 * **Varsayılan ve Cache Bazlı TTL**: Belleğin sınırsız büyümesini ve OOM hatalarını engellemek için her cache grubu için TTL (`items`: 5dk, `users`: 10dk, `reports`: 1 saat) tanımlanmıştır.
 * **Null Value Caching Koruması**: Cache penetration/pollution risklerine karşı null değerlerin varsayılanda önbelleğe alınması engellenmiştir.
-* **Güvenli JSON Serileştirme**: Güvensiz ve okunaksız Java default serialization (`JdkSerializationRedisSerializer`) yerine `GenericJackson2JsonRedisSerializer` + `JavaTimeModule` konfigüre edilmiştir.
+* **Güvenli JSON Serileştirme**: Güvensiz ve okunaksız Java default serialization (`JdkSerializationRedisSerializer`) yerine `GenericJackson2JsonRedisSerializer` + `JavaTimeModule` konfigüre edilmiştir. Redis'ten okunan JSON'daki tip bilgisi (`@class`) yalnızca `com.quasys.` paketlerindeki sınıflara izin verir; veritabanına yazabilen biri uygulamaya başka bir sınıf (JDK veya kütüphane sınıfı) oluşturtamaz.
 * **Graceful Degradation (`CacheErrorHandler`)**: Redis geçici olarak erişilemez olduğunda veya failover sırasında HTTP 500 hatası vermek yerine hata loglanır ve sistem doğrudan veri tabanına / kaynak servise düşerek (fallback) çalışmaya kesintisiz devam eder.
 
 ### 6. Pipelining Best Practice
 * `executePipelined`: Toplu yazma/okuma işlemlerinde her komut için ayrı ağ gidiş-dönüşü (RTT) yapmak yerine komutları paketleyerek tek seferde iletir.
+
+### 7. Yükseltme Notu (Eski Cache Kayıtları)
+* Tipi `com.quasys` dışında olan eski cache değerleri okunurken **cache miss** sayılır: `WARN` loglanır, değer kaynaktan okunur ve kayıt güncel formatta otomatik olarak yeniden yazılır. Hiçbir şeyi flush etmeniz gerekmez.
+* Pipeline demosunun yazdığı anahtarların TTL'i yoktur. Bunları elle silin: `<REDIS_KEY_PREFIX>pipelined:item:*` desenini `--scan` ile bulun ve `DEL` ile silin (uygulamanın bağlantı bayraklarıyla aynı). **`KEYS` komutunu kullanmayın**, tüm veritabanını bloklar.
+  ```bash
+  export REDISCLI_AUTH='<redis-password>'
+  redis-cli --tls --sni redis.example.com -h redis.example.com -p 6379 --user <redis-username> \
+    --scan --pattern '<REDIS_KEY_PREFIX>pipelined:item:*' \
+    | xargs -n 100 redis-cli --tls --sni redis.example.com -h redis.example.com -p 6379 --user <redis-username> DEL
+  ```
 
 ---
 
 ## 🚀 Projeyi Çalıştırma
 
 ### Gereksinimler
-* Java 21+
+* Java 17 (build'in `java.version` değeri)
 * Maven 3.9+
 
 ### Derleme (Build)
@@ -85,17 +107,19 @@ Uygulama varsayılan olarak `8080` portunda ayağa kalkar.
 
 | Parametre / Ortam Değişkeni | Açıklama | Varsayılan Değer |
 |---|---|---|
-| `REDIS_HOST` | Redis Enterprise Endpoint adresi | `cachedb-redis-ent-tst.apps.ocp-qua-test.quasys.com.tr` |
-| `REDIS_PORT` | Redis Enterprise Port | `40743` |
-| `REDIS_USERNAME` | Redis kullanıcısı (Redis ACL) | `default` |
-| `REDIS_PASSWORD` | Veritabanı şifresi | `vOFCeFcI` |
+| `REDIS_HOST` | Redis Enterprise Endpoint adresi (**zorunlu**; boşsa uygulama açılışta hata verir), örn. `redis.example.com` | Yok |
+| `REDIS_PORT` | Redis Enterprise Port | `6379` |
+| `REDIS_USERNAME` | Redis kullanıcısı (Redis ACL); boşsa `default` kullanıcı | Boş |
+| `REDIS_PASSWORD` | Veritabanı şifresi (Secret'tan gelir; repoya asla gerçek değer yazmayın) | Boş (AUTH yok) |
 | `REDIS_DATABASE` | Veritabanı indeksi (Enterprise için her zaman 0) | `0` |
 | `REDIS_KEY_PREFIX` | Redis Enterprise ACL Multi-Tenancy / Namespace ön eki | `quasys:` |
-| `REDIS_PROTOCOL` | Redis protokol sürümü (`RESP2` veya `RESP3`, ACL için RESP2 önerilir) | `RESP2` |
+| `REDIS_PROTOCOL` | Redis protokol sürümü (`RESP3` veya `RESP2`; kısıtlı ACL kullanıcıları için izinler aşağıda) | `RESP3` |
 | `REDIS_POOL_ENABLED` | Bağlantı havuzu (Pooling) aktif/pasif | `true` |
 | `REDIS_SSL_ENABLED` | TLS/SSL bağlantısı (OpenShift route için varsayılan true) | `true` |
 | `REDIS_SSL_USE_SNI` | TLS el sıkışmasında SNI (Server Name Indication) gönderimi | `true` |
-| `REDIS_SSL_DISABLE_PEER_VERIFY` | Self-signed veya OCP dahili CA sertifikalarını kabul etme | `true` |
+| `REDIS_SSL_DISABLE_PEER_VERIFY` | Tüm sertifika kontrollerini kapatır (yalnızca geçici test; her açılışta WARN) | `false` |
+| `REDIS_SSL_VERIFY_HOSTNAME` | Hostname kontrolü; `false` ise yalnızca sertifika zinciri doğrulanır (chain-only) | `true` |
+| `REDIS_SSL_CA_FILE` | Sunucuyu imzalayan CA'nın PEM dosya yolu (örn. `/etc/redis-tls/ca.crt`); yalnızca bu CA'ya güvenilir | Boş (JVM trust store) |
 | `REDIS_CLUSTER_NODES` | OSS Cluster API düğüm listesi (OpenShift içi için örn: host:port, dışarıdan erişim için boş bırakılır) | Boş (Proxy modu) |
 | `REDIS_RECONNECT_DELAY_MAX` | Redis koptuğunda denemeler arasındaki maksimum bekleme tavanı | `30s` |
 
@@ -109,6 +133,14 @@ Redis Enterprise üzerinde tek bir veritabanını birden fazla takım veya mikro
 user team_alpha on >password ~team_alpha:* +@all
 user team_beta  on >password ~team_beta:*  +@all
 ```
+
+**RESP3 için ACL izinleri:** Varsayılan protokol RESP3'tür. Lettuce bağlanırken `HELLO`, `PING` ve `CLIENT SETINFO` gönderir. Kısıtlı bir kullanıcının veri komutları ve key deseninin yanında `+hello`, `+ping` ve `+client|setinfo` (veya `+@connection` kategorisi) izinlerine de ihtiyacı vardır:
+
+```text
+user team_alpha on >password ~team_alpha:* +@read +@write +hello +ping +client|setinfo
+```
+
+Bu izinler verilemiyorsa `REDIS_PROTOCOL=RESP2` kullanın.
 
 Bu projede geliştirilen şeffaf **Key Prefixing** mekanizması sayesinde:
 1. **Spring Cache Abstraction (`@Cacheable`, `@CachePut`, `@CacheEvict`)**:
@@ -179,17 +211,17 @@ Bu bölüm, projeyi inceleyen veya üzerinde geliştirme yapacak mühendislerin 
                   │        ▼                                               │
                   │   [ Lettuce Driver (Netty I/O) ]                       │
                   └────────┬───────────────────────────────────────────────┘
-                           │ TLS / SSL + SNI (Port 40743)
+                           │ TLS / SSL + SNI (Port 6379)
                            ▼
                   ┌────────────────────────────────────────────────────────┐
                   │      OpenShift Router / Ingress (Public Host)          │
-                  │      ossdb-redis-ent-tst.apps.ocp-qua-test...          │
+                  │      redis.example.com                                 │
                   └────────┬───────────────────────────────────────────────┘
                            │ Tünel / Dahili Köprü
                            ▼
                   ┌────────────────────────────────────────────────────────┐
                   │          Redis Enterprise DMC Proxy Pod                │
-                  │        (Kullanıcı: quasysuser, ACL: ~quasys:*)         │
+                  │     (Kullanıcı: <redis-username>, ACL: ~quasys:*)      │
                   └────────┬───────────────────────────────────────────────┘
                            │ Dahili Pod Yönlendirmesi
                            ▼
@@ -205,12 +237,13 @@ Bu bölüm, projeyi inceleyen veya üzerinde geliştirme yapacak mühendislerin 
 
 1. **Uygulama Başlangıcı (`RedisEnterpriseApplication`):**
    * Spring Boot ayağa kalkarken `application.yml` dosyasındaki `spring.data.redis.*` bloğunu okur.
-   * [`RedisConfigurationProperties.java`](file:///Users/abdulmelikkalkan/Developer/Quasys/Redis/RedisApps/SpringBoot/src/main/java/com/quasys/redis/config/RedisConfigurationProperties.java) sınıfı tip-güvenli (type-safe) olarak bu değerleri bağlar.
+   * [`RedisConfigurationProperties.java`](src/main/java/com/quasys/redis/config/RedisConfigurationProperties.java) sınıfı tip-güvenli (type-safe) olarak bu değerleri bağlar.
 
 2. **Lettuce İstemcisi ve Soket Yapılandırması (`RedisConfiguration`):**
    * Netty tabanlı düşük seviye TCP ayarları (`keepAlive: true`, `tcpNoDelay: true`, `connectTimeout: 5s`) devreye alınır.
    * OpenShift Router'ı için zorunlu olan **TLS ve SNI (`SNIHostName`)** konfigüre edilir.
-   * ACL uyumluluğu için **RESP2 / RESP3** protokol anlaşması yapılır.
+   * **RESP3** (varsayılan) veya **RESP2** protokol anlaşması yapılır.
+   * TLS sertifika doğrulama modu (`FULL`, `CHAIN_ONLY` veya `NONE`) belirlenip loglanır.
    * Ağ kopmalarına karşı **Exponential Backoff (`reconnectDelay: 100ms - 30s`)** stratejisi yüklenir.
 
 3. **Bağlantı Havuzu (Connection Pooling):**
@@ -264,9 +297,9 @@ curl -s http://localhost:8080/api/info
 ```json
 {
   "connection": {
-    "host": "ossdb-redis-ent-tst.apps.ocp-qua-test.quasys.com.tr",
-    "port": 40743,
-    "username": "quasysuser",
+    "host": "redis.example.com",
+    "port": 6379,
+    "username": "<redis-username>",
     "databaseIndex": 0,
     "keyPrefix": "quasys:",
     "timeout": "PT5S"
@@ -292,7 +325,7 @@ curl -s http://localhost:8080/api/info
   "sslTls": {
     "enabled": true,
     "useSni": true,
-    "disablePeerVerification": true
+    "disablePeerVerification": false
   },
   "cacheTtlsSeconds": {
     "items": 300,
