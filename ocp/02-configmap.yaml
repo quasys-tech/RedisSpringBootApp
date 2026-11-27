@@ -10,24 +10,26 @@ data:
   # ============================================================================
   # Redis Enterprise Bağlantı Parametreleri
   # ============================================================================
-  # Redis Host & Port: OpenShift içinden Route veya cluster-içi Service DNS'i
-  REDIS_HOST: "ossdb-redis-ent-tst.apps.ocp-qua-test.quasys.com.tr"
-  REDIS_PORT: "40743"
+  # Redis Host & Port: OpenShift içinden Route veya cluster-içi Service DNS'i (kendi değerlerinizi girin)
+  REDIS_HOST: "redis.example.com"
+  REDIS_PORT: "6379"
 
   # Redis Cluster Modu (OSS Cluster API)
-  # Belirtilirse Spring Boot cluster modunda çalışır; boş bırakılırsa tekil proxy modunda çalışır.
-  # Çoklu node için virgülle ayrılmış liste girilebilir: "host1:port1,host2:port2"
-  REDIS_CLUSTER_NODES: "ossdb-redis-ent-tst.apps.ocp-qua-test.quasys.com.tr:40743"
+  # Boş bırakın: uygulama tekil endpoint (proxy) modunda çalışır; Route arkasında doğru mod budur.
+  # Cluster modu yalnızca OpenShift cluster'ı içinde çalışan istemciler ve OSS Cluster API açık
+  # veritabanları içindir (bkz. README). Çoklu node: "host1:port1,host2:port2"
+  REDIS_CLUSTER_NODES: ""
   REDIS_CLUSTER_MAX_REDIRECTS: "5"
 
-  # Redis Kimlik Doğrulama (Kullanıcı Adı)
-  REDIS_USERNAME: "quasysuser"
+  # Redis Kimlik Doğrulama (Kullanıcı Adı); boş bırakılırsa 'default' kullanıcı kullanılır
+  REDIS_USERNAME: ""
 
   # Redis Enterprise Veritabanı ID'si (Redis Enterprise & Cluster mimarisinde her zaman 0 olmalıdır)
   REDIS_DATABASE: "0"
 
-  # Redis Protokol Versiyonu (RESP2 veya RESP3)
-  # ACL kısıtlı kullanıcılarda Lettuce 'CLIENT SETINFO' NOPERM hatası alınırsa RESP2 kullanılabilir
+  # Redis Protokol Versiyonu (RESP3 varsayılan)
+  # ACL kısıtlı kullanıcının RESP3 için ihtiyaç duyduğu izinler README'de listelenmiştir;
+  # bu izinler verilemiyorsa RESP2 kullanın.
   REDIS_PROTOCOL: "RESP3"
 
   # Key Prefix (ACL Multi-tenancy ve Namespace desteği)
@@ -42,8 +44,15 @@ data:
   REDIS_SSL_USE_SNI: "true"
   # Boş bırakıldığında Redis host adı SNI olarak otomatik kullanılır
   REDIS_SSL_SNI_SERVER_NAME: ""
-  # Test ortamlarında self-signed/dahili CA sertifikası için peer doğrulamayı atlama
-  REDIS_SSL_DISABLE_PEER_VERIFY: "true"
+  # Sertifika doğrulaması varsayılan olarak açıktır. "true" tüm kontrolleri kapatır (yalnızca
+  # geçici test ortamları için; her açılışta WARN loglanır).
+  REDIS_SSL_DISABLE_PEER_VERIFY: "false"
+  # "false": sertifika zinciri doğrulanır ama hostname kontrol edilmez (Route hostname'ini
+  # içermeyen sunucu sertifikaları için).
+  REDIS_SSL_VERIFY_HOSTNAME: "true"
+  # CA dosyası: boş bırakılırsa JVM varsayılan trust store kullanılır. CA'yı kullanmak için
+  # Secret redis-demo-ca içine koyun ve bu değeri /etc/redis-tls/ca.crt yapın.
+  REDIS_SSL_CA_FILE: ""
 
   # ============================================================================
   # Lettuce Client & Havuz (Pool) Yönetimi

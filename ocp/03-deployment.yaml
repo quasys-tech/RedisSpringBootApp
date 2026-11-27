@@ -40,6 +40,11 @@ spec:
                 name: redis-demo-config
             - secretRef:
                 name: redis-demo-secret
+          # İsteğe bağlı Redis CA sertifikası (Secret redis-demo-ca); REDIS_SSL_CA_FILE=/etc/redis-tls/ca.crt
+          volumeMounts:
+            - name: redis-ca
+              mountPath: /etc/redis-tls
+              readOnly: true
           resources:
             requests:
               cpu: 250m
@@ -71,3 +76,9 @@ spec:
             capabilities:
               drop:
                 - ALL
+      volumes:
+        # optional: true - Secret yoksa pod yine başlar; CA kullanılmıyorsa JVM trust store devrededir
+        - name: redis-ca
+          secret:
+            secretName: redis-demo-ca
+            optional: true
