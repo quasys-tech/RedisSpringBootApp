@@ -1,10 +1,5 @@
 package com.quasys.redis.config;
 
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.jsontype.impl.LaissezFaireSubTypeValidator;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.SocketOptions;
 import io.lettuce.core.cluster.ClusterClientOptions;
@@ -245,7 +240,7 @@ public class RedisConfiguration {
     /**
      * Best practice RedisTemplate configuration:
      * - Keys: UTF-8 String serializer
-     * - Values: Generic Jackson 2 JSON serializer with JavaTimeModule support
+     * - Values: shared JSON serializer (JavaTimeModule, only com.quasys types deserialized)
      * - Hash Keys: UTF-8 String serializer
      * - Hash Values: Generic Jackson 2 JSON serializer
      */
@@ -254,17 +249,8 @@ public class RedisConfiguration {
         RedisTemplate<String, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(connectionFactory);
 
-        // ObjectMapper with JavaTimeModule for modern date/time handling
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        objectMapper.activateDefaultTyping(
-                LaissezFaireSubTypeValidator.instance,
-                ObjectMapper.DefaultTyping.NON_FINAL,
-                JsonTypeInfo.As.PROPERTY
-        );
-
-        GenericJackson2JsonRedisSerializer jsonSerializer = new GenericJackson2JsonRedisSerializer(objectMapper);
+        // JSON values with java.time support; only com.quasys types may be created when reading
+        GenericJackson2JsonRedisSerializer jsonSerializer = RedisJsonSerialization.jsonSerializer();
         PrefixStringRedisSerializer prefixKeySerializer = new PrefixStringRedisSerializer(properties.getNormalizedKeyPrefix());
         StringRedisSerializer standardStringSerializer = new StringRedisSerializer();
 

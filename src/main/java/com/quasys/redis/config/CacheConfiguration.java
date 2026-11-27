@@ -1,10 +1,5 @@
 package com.quasys.redis.config;
 
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.jsontype.impl.LaissezFaireSubTypeValidator;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.Cache;
@@ -15,6 +10,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
+import org.springframework.data.redis.cache.RedisCacheWriter;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
@@ -48,16 +44,16 @@ public class CacheConfiguration implements CachingConfigurer {
 
     @Bean
     public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory) {
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        objectMapper.activateDefaultTyping(
-                LaissezFaireSubTypeValidator.instance,
-                ObjectMapper.DefaultTyping.NON_FINAL,
-                JsonTypeInfo.As.PROPERTY
-        );
+        return createCacheManager(RedisCacheWriter.nonLockingRedisCacheWriter(connectionFactory));
+    }
 
-        GenericJackson2JsonRedisSerializer jsonSerializer = new GenericJackson2JsonRedisSerializer(objectMapper);
+    /**
+     * Builds the cache manager on the given writer: key prefix, per-cache TTLs and JSON values.
+     * Separated from the bean method so the cache behavior can be tested without a Redis server.
+     */
+    public RedisCacheManager createCacheManager(RedisCacheWriter cacheWriter) {
+        // JSON values with java.time support; only com.quasys types may be created when reading
+        GenericJackson2JsonRedisSerializer jsonSerializer = RedisJsonSerialization.jsonSerializer();
 
         String keyPrefix = properties.getNormalizedKeyPrefix();
         log.info("Configuring Redis cache with global key prefix: '{}'", keyPrefix);
@@ -77,7 +73,7 @@ public class CacheConfiguration implements CachingConfigurer {
             initialCacheConfigurations.put(cacheName, defaultConfig.entryTtl(Duration.ofSeconds(ttlSeconds)));
         });
 
-        return RedisCacheManager.builder(connectionFactory)
+        return RedisCacheManager.builder(cacheWriter)
                 .cacheDefaults(defaultConfig)
                 .withInitialCacheConfigurations(initialCacheConfigurations)
                 .build();
