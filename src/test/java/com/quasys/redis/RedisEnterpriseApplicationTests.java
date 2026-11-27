@@ -23,6 +23,11 @@ class RedisEnterpriseApplicationTests {
         }
     }
 
+    @Test
+    void dnsCacheTtlIsZeroOnceContextStarted() {
+        org.junit.jupiter.api.Assertions.assertEquals("0", java.security.Security.getProperty("networkaddress.cache.ttl"));
+    }
+
     @org.springframework.beans.factory.annotation.Autowired
     private org.springframework.data.redis.cache.RedisCacheManager cacheManager;
 
