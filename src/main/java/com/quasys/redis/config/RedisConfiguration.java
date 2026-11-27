@@ -81,6 +81,8 @@ public class RedisConfiguration {
      */
     @Bean
     public RedisConnectionDetails redisConnectionDetails(RedisProperties redisProperties) {
+        // Fail at startup, not on first use, when no Redis endpoint is configured.
+        requireRedisHost(redisProperties.getHost());
         return new RedisConnectionDetails() {
             @Override
             public String getUsername() {
@@ -94,7 +96,8 @@ public class RedisConfiguration {
 
             @Override
             public Standalone getStandalone() {
-                return Standalone.of(redisProperties.getHost(), redisProperties.getPort(), redisProperties.getDatabase());
+                return Standalone.of(requireRedisHost(redisProperties.getHost()), redisProperties.getPort(),
+                        redisProperties.getDatabase());
             }
 
             @Override
@@ -117,6 +120,18 @@ public class RedisConfiguration {
                 return nodes.isEmpty() ? null : () -> nodes;
             }
         };
+    }
+
+    /**
+     * Returns the configured Redis host, or throws when it is missing or blank.
+     * There is deliberately no default endpoint: every deployment must name its own database.
+     */
+    static String requireRedisHost(String host) {
+        if (!StringUtils.hasText(host)) {
+            throw new IllegalStateException("REDIS_HOST is not set: set the REDIS_HOST environment variable "
+                    + "(property spring.data.redis.host) to your Redis endpoint.");
+        }
+        return host;
     }
 
     /**

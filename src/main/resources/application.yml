@@ -22,10 +22,12 @@ spring:
   data:
     redis:
       # Bağlantı ve Kimlik Doğrulama Bilgileri
-      host: ${REDIS_HOST:ossdb-redis-ent-tst.apps.ocp-qua-test.quasys.com.tr}
-      port: ${REDIS_PORT:40743}
-      username: ${REDIS_USERNAME:quasysuser}
-      password: ${REDIS_PASSWORD:Shield2617!}
+      # REDIS_HOST is required (no default): startup fails when it is unset or blank.
+      # Blank REDIS_USERNAME means the 'default' user; blank REDIS_PASSWORD means no AUTH.
+      host: ${REDIS_HOST:}
+      port: ${REDIS_PORT:6379}
+      username: ${REDIS_USERNAME:}
+      password: ${REDIS_PASSWORD:}
       database: ${REDIS_DATABASE:0} # Cluster & Proxy uyumlu (Her zaman 0)
       timeout: 5000ms # Komut timeout süresi
       connect-timeout: 5000ms # Bağlantı kurma timeout süresi
