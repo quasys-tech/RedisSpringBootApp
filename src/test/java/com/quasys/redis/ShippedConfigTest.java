@@ -124,7 +124,17 @@ class ShippedConfigTest {
 
     @Test
     void readmeUsesPlaceholdersForConnectionValues() throws IOException {
-        assertThat(readme()).doesNotContain("ocp-qua-test").doesNotContain("quasysuser");
+        // Checks the placeholders without naming any real value, so this file stays clean for leak scans.
+        String readme = readme();
+        assertThat(Pattern.compile("[a-z0-9-]+\\.apps\\.[a-z0-9.-]+").matcher(readme).find())
+                .as("README must not name an OpenShift route hostname").isFalse();
+        assertThat(readme)
+                .contains("\"host\": \"redis.example.com\"")
+                .contains("\"username\": \"<redis-username>\"");
+        String usernameRow = readme.lines()
+                .filter(line -> line.startsWith("| `REDIS_USERNAME`"))
+                .findFirst().orElseThrow(() -> new AssertionError("No REDIS_USERNAME row in README"));
+        assertThat(usernameRow.strip()).endsWith("| Boş |");
     }
 
     private static String readme() throws IOException {
