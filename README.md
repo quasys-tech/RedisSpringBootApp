@@ -10,17 +10,19 @@ Müşterilerinize doğrudan sunabileceğiniz, üretime hazır (production-ready)
 
 ### 1. Lettuce Client & Bağlantı Yönetimi
 * **Non-Blocking & Multiplexing**: Lettuce, Netty tabanlı olup tek bir TCP bağlantısı üzerinden komutları multiplex ederek asenkron/non-blocking şekilde yönetir (`shareNativeConnection = true`).
-* **Configurable Connection Pooling (`commons-pool2`)**:
-  * İstenirse `spring.data.redis.lettuce.pool.enabled` parametresi ile bağlantı havuzu (pooling) açılıp kapatılabilir.
-  * `enabled: true`: Apache Commons Pool 2 devreye girer. Yüksek eşzamanlılık ve bloklayıcı komutlar için idealdir.
-  * `enabled: false`: Pooling devre dışı bırakılır, Lettuce'ın hafif ve yüksek performanslı tek bağlantı multiplexing mekanizması kullanılır.
+* **Connection Pooling (`commons-pool2`) varsayılan kapalı**:
+  * Varsayılan `REDIS_POOL_ENABLED=false`: Lettuce'ın tek multiplexed bağlantısı kullanılır; normal komutlar için en hafif ve en hızlı yol budur.
+  * Havuzu yalnızca bloklayan komutlar (`BLPOP`, `XREAD BLOCK`) veya `MULTI/EXEC` transaction'ları kullanıyorsanız açın (`REDIS_POOL_ENABLED=true`): bu komutlar paylaşılan bağlantıyı meşgul eder ve kendi bağlantılarına ihtiyaç duyar.
 * **TCP Socket Optimizasyonu**:
-  * `keepAlive(true)`: Cloud Load Balancer, AWS NLB, Azure LB, OpenShift Ingress veya kurumsal güvenlik duvarlarının boştaki (idle) bağlantıları sessizce sonlandırmasını engeller.
+  * TCP keepalive (idle 30 sn / interval 10 sn / count 3): Load balancer, OpenShift Ingress veya güvenlik duvarlarının boştaki bağlantıları sessizce sonlandırmasını engeller ve kopmuş bir bağlantıyı yaklaşık 60 sn içinde fark eder.
+  * `TCP_USER_TIMEOUT` (30 sn): Onaylanmamış yazmaları sınırlar. Yalnızca Linux'ta Netty native epoll ile etkindir (container imajı glibc tabanlıdır); epoll yoksa (örn. macOS) açılışta bir kez `WARN` loglanır: `TCP_USER_TIMEOUT is inactive`.
+  * JVM DNS önbelleği 0 sn: GSLB / Active-Active failover sonrası bir sonraki yeniden bağlanmada yeni IP kullanılır.
   * `tcpNoDelay(true)`: Nagle algoritmasını devre dışı bırakarak paket gecikmesini minimize eder.
   * `connectTimeout`: Bağlantı denemelerinde thread'lerin kilitlenmesini önler.
 * **Resilience (Dayanıklılık)**:
   * `autoReconnect(true)`: Ağ kesintisi veya failover durumunda otomatik yeniden bağlanma.
   * `pingBeforeActivateConnection(true)`: Bağlantı aktifleştirilmeden önce PING ile canlılığını doğrular.
+  * `REJECT_COMMANDS`: Bağlantı koptuğunda komutlar bellekte birikmez, hemen reddedilir; cache kaynaktan okur (fallback), `/api/health` hemen 503 döner.
 
 ### 2. TLS/SSL ve SNI (Server Name Indication) Desteği
 OpenShift Container Platform (OCP) ve bulut ortamlarındaki Ingress/HAProxy router'lar üzerinden TLS ile Redis Enterprise'a bağlanırken:
@@ -60,6 +62,7 @@ Redis Enterprise veritabanları iki farklı mimaride çalışabilir:
 * **Null Value Caching Koruması**: Cache penetration/pollution risklerine karşı null değerlerin varsayılanda önbelleğe alınması engellenmiştir.
 * **Güvenli JSON Serileştirme**: Güvensiz ve okunaksız Java default serialization (`JdkSerializationRedisSerializer`) yerine `GenericJackson2JsonRedisSerializer` + `JavaTimeModule` konfigüre edilmiştir. Redis'ten okunan JSON'daki tip bilgisi (`@class`) yalnızca `com.quasys.` paketlerindeki sınıflara izin verir; veritabanına yazabilen biri uygulamaya başka bir sınıf (JDK veya kütüphane sınıfı) oluşturtamaz.
 * **Graceful Degradation (`CacheErrorHandler`)**: Redis geçici olarak erişilemez olduğunda veya failover sırasında HTTP 500 hatası vermek yerine hata loglanır ve sistem doğrudan veri tabanına / kaynak servise düşerek (fallback) çalışmaya kesintisiz devam eder.
+* **Cache temizleme `SCAN` ile**: Bir cache'in tamamı temizlenirken anahtarlar 1000'lik `SCAN` partileriyle bulunup silinir; `KEYS` asla gönderilmez.
 
 ### 6. Pipelining Best Practice
 * `executePipelined`: Toplu yazma/okuma işlemlerinde her komut için ayrı ağ gidiş-dönüşü (RTT) yapmak yerine komutları paketleyerek tek seferde iletir.
@@ -99,6 +102,25 @@ java -jar target/redis-enterprise-demo-0.0.1-SNAPSHOT.jar
 
 Uygulama varsayılan olarak `8080` portunda ayağa kalkar.
 
+### Yönetim Portu (Actuator, 8081)
+Actuator yalnızca özel yönetim portu `8081` üzerinde çalışır; Service ve Route bu portu dışarı açmaz, `8080` üzerinde actuator yoktur.
+
+| Endpoint | Açıklama |
+|---|---|
+| `/actuator/health/liveness` | Liveness probe; Redis'e bağlı değildir |
+| `/actuator/health/readiness` | Readiness probe; Redis'e bağlı değildir (Redis kapalıyken pod trafikte kalır) |
+| `/actuator/health` | Tam sağlık durumu, Redis bileşenini de gösterir |
+| `/actuator/metrics` | JVM, HTTP ve Lettuce metrikleri (`lettuce.command.completion`, `lettuce.command.firstresponse`) |
+
+OpenShift'te erişmek için:
+```bash
+oc port-forward deploy/redis-demo 8081:8081
+curl -s http://localhost:8081/actuator/health
+```
+
+### Testler
+`mvn test` Redis veya ağ bağlantısı gerektirmez. Canlı Redis testleri yalnızca `REDIS_LIVE_TESTS=true` ve `REDIS_*` bağlantı değişkenleriyle çalışır; aksi halde atlanmış (skipped) görünür.
+
 ---
 
 ## ⚙️ Redis Enterprise Bağlantı Parametreleri
@@ -114,7 +136,7 @@ Uygulama varsayılan olarak `8080` portunda ayağa kalkar.
 | `REDIS_DATABASE` | Veritabanı indeksi (Enterprise için her zaman 0) | `0` |
 | `REDIS_KEY_PREFIX` | Redis Enterprise ACL Multi-Tenancy / Namespace ön eki | `quasys:` |
 | `REDIS_PROTOCOL` | Redis protokol sürümü (`RESP3` veya `RESP2`; kısıtlı ACL kullanıcıları için izinler aşağıda) | `RESP3` |
-| `REDIS_POOL_ENABLED` | Bağlantı havuzu (Pooling) aktif/pasif | `true` |
+| `REDIS_POOL_ENABLED` | Bağlantı havuzu (Pooling); yalnızca `BLPOP`/`XREAD BLOCK` veya `MULTI/EXEC` için açın | `false` |
 | `REDIS_SSL_ENABLED` | TLS/SSL bağlantısı (OpenShift route için varsayılan true) | `true` |
 | `REDIS_SSL_USE_SNI` | TLS el sıkışmasında SNI (Server Name Indication) gönderimi | `true` |
 | `REDIS_SSL_DISABLE_PEER_VERIFY` | Tüm sertifika kontrollerini kapatır (yalnızca geçici test; her açılışta WARN) | `false` |
@@ -122,6 +144,10 @@ Uygulama varsayılan olarak `8080` portunda ayağa kalkar.
 | `REDIS_SSL_CA_FILE` | Sunucuyu imzalayan CA'nın PEM dosya yolu (örn. `/etc/redis-tls/ca.crt`); yalnızca bu CA'ya güvenilir | Boş (JVM trust store) |
 | `REDIS_CLUSTER_NODES` | OSS Cluster API düğüm listesi (OpenShift içi için örn: host:port, dışarıdan erişim için boş bırakılır) | Boş (Proxy modu) |
 | `REDIS_RECONNECT_DELAY_MAX` | Redis koptuğunda denemeler arasındaki maksimum bekleme tavanı | `30s` |
+| `REDIS_KEEPALIVE_IDLE` | İlk keepalive sondasından önceki boşta kalma süresi | `30s` |
+| `REDIS_KEEPALIVE_INTERVAL` | Keepalive sondaları arasındaki süre | `10s` |
+| `REDIS_KEEPALIVE_COUNT` | Bağlantı kopmuş sayılmadan önceki yanıtsız sonda sayısı | `3` |
+| `REDIS_TCP_USER_TIMEOUT` | Onaylanmamış yazmaların üst sınırı (yalnızca Linux native epoll) | `30s` |
 
 ---
 
@@ -207,7 +233,8 @@ Bu bölüm, projeyi inceleyen veya üzerinde geliştirme yapacak mühendislerin 
                   │        │                │                              │
                   │        ▼                ▼                              │
                   │   [ LettuceConnectionFactory ]                         │
-                  │        │ (Connection Pooling: max 16)                  │
+                  │        │ (tek multiplexed bağlantı;                    │
+                  │        │  pool varsayılan kapalı)                      │
                   │        ▼                                               │
                   │   [ Lettuce Driver (Netty I/O) ]                       │
                   └────────┬───────────────────────────────────────────────┘
@@ -247,7 +274,8 @@ Bu bölüm, projeyi inceleyen veya üzerinde geliştirme yapacak mühendislerin 
    * Ağ kopmalarına karşı **Exponential Backoff (`reconnectDelay: 100ms - 30s`)** stratejisi yüklenir.
 
 3. **Bağlantı Havuzu (Connection Pooling):**
-   * `commons-pool2` devrede olduğu için Spring Boot arka planda önceden açılmış hazır soketlerden oluşan 16'lık bir havuz (`GenericObjectPool`) tahsis eder.
+   * Varsayılan olarak havuz kapalıdır (`REDIS_POOL_ENABLED=false`): tüm komutlar tek bir multiplexed bağlantıyı paylaşır.
+   * `REDIS_POOL_ENABLED=true` yapılırsa `commons-pool2` ile en fazla 16 bağlantılık bir havuz (`GenericObjectPool`) kurulur; bu yalnızca `BLPOP`/`XREAD BLOCK` gibi bloklayan komutlar ve `MULTI/EXEC` transaction'ları için gereklidir.
 
 4. **Multi-Tenancy & Key Prefixleme (`PrefixStringRedisSerializer`):**
    * Redis Enterprise ACL kısıtlamasına (`~quasys:*`) tam uyum için tüm önbellek ve `RedisTemplate` komutlarına otomatik olarak `quasys:` ön eki takılır.
@@ -306,14 +334,8 @@ curl -s http://localhost:8080/api/info
   },
   "client": {
     "driver": "Lettuce (Netty-based reactive driver)",
-    "poolingEnabled": true,
+    "poolingEnabled": false,
     "shareNativeConnection": true,
-    "poolConfiguration": {
-      "maxActive": 16,
-      "maxIdle": 8,
-      "minIdle": 2,
-      "maxWait": "PT3S"
-    },
     "protocol": "RESP3",
     "autoReconnect": true
   },

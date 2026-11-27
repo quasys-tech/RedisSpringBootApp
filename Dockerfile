@@ -19,17 +19,18 @@ RUN java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destina
 
 # ==============================================================================
 # Aşama 2: Çalışma Zamanı (Runtime Stage)
-# Hafif ve güvenli JRE imajı. OpenShift Security Context Constraints (SCC) uyumlu.
+# glibc tabanlı JRE imajı: Netty native epoll (TCP_USER_TIMEOUT) Alpine/musl üzerinde yüklenmez.
+# OpenShift Security Context Constraints (SCC) uyumlu.
 # ==============================================================================
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:17-jre
 
 WORKDIR /app
 
 # OpenShift için Non-Root Kullanıcı ve Grup İzinleri
 # OpenShift rastgele bir UID (örn. 1000670000) ile root grubunda (GID 0) pod çalıştırır.
 # Bu nedenle sahiplik ve grup izinleri g=u olarak ayarlanır.
-RUN addgroup -S appgroup -g 1001 && \
-    adduser -S appuser -u 1001 -G appgroup && \
+RUN groupadd --system --gid 1001 appgroup && \
+    useradd --system --uid 1001 --gid appgroup --no-create-home --shell /usr/sbin/nologin appuser && \
     chown -R 1001:0 /app && \
     chmod -R g=u /app
 
@@ -46,8 +47,8 @@ COPY --from=builder --chown=1001:0 /workspace/extracted/application/ ./
 # OpenShift uyumlu non-root kullanıcıya geçiş
 USER 1001
 
-# Uygulama dinleme portu
-EXPOSE 8080
+# Uygulama portu (8080) ve özel yönetim portu (8081, Actuator; Service/Route dışında)
+EXPOSE 8080 8081
 
 # JVM Container bellek ve optimizasyon parametreleri
 ENV JAVA_TOOL_OPTIONS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom"

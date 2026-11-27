@@ -143,6 +143,89 @@ class ShippedConfigTest {
         assertThat(usernameRow.strip()).endsWith("| Boş |");
     }
 
+    @Test
+    void deploymentProbesUseActuatorGroupsOnManagementPort() throws IOException {
+        Map<String, Object> container = deploymentContainer();
+        assertThat(managementContainerPort(container)).isEqualTo(8081);
+
+        Map<String, Object> liveness = section(section(container, "livenessProbe"), "httpGet");
+        assertThat(liveness.get("path")).isEqualTo("/actuator/health/liveness");
+        assertThat(liveness.get("port")).isEqualTo("management");
+
+        Map<String, Object> readiness = section(section(container, "readinessProbe"), "httpGet");
+        assertThat(readiness.get("path")).isEqualTo("/actuator/health/readiness");
+        assertThat(readiness.get("port")).isEqualTo("management");
+    }
+
+    @Test
+    void managementPortMatchesApplicationYml() throws IOException {
+        Map<String, Object> server = section(section(loadSingle("src/main/resources/application.yml"),
+                "management"), "server");
+        assertThat(server.get("port")).isEqualTo(managementContainerPort(deploymentContainer()));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void serviceAndRouteDoNotExposeManagementPort() throws IOException {
+        List<Map<String, Object>> ports = (List<Map<String, Object>>) section(loadSingle("ocp/04-service.yaml"),
+                "spec").get("ports");
+        assertThat(ports).isNotEmpty();
+        for (Map<String, Object> port : ports) {
+            assertThat(port.get("port")).isNotEqualTo(8081);
+            assertThat(port.get("targetPort")).isNotEqualTo(8081).isNotEqualTo("management");
+            assertThat(port.get("name")).isNotEqualTo("management");
+        }
+        Map<String, Object> routePort = section(section(loadSingle("ocp/05-route.yaml"), "spec"), "port");
+        assertThat(routePort.get("targetPort")).isEqualTo("http");
+    }
+
+    @Test
+    void runtimeImageIsGlibcTemurinJre() throws IOException {
+        List<String> lines = Files.readAllLines(Path.of("Dockerfile"), StandardCharsets.UTF_8);
+        int lastFrom = -1;
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).startsWith("FROM ")) {
+                lastFrom = i;
+            }
+        }
+        assertThat(lastFrom).as("FROM line in Dockerfile").isNotNegative();
+        assertThat(lines.get(lastFrom).strip()).isEqualTo("FROM eclipse-temurin:17-jre");
+        assertThat(lines).contains("EXPOSE 8080 8081");
+        assertThat(lines.subList(lastFrom, lines.size())).noneMatch(line -> line.contains("alpine"));
+    }
+
+    @Test
+    void readmeDocumentsPoolingOffAndManagementPort() throws IOException {
+        String readme = readme();
+        String poolRow = readme.lines()
+                .filter(line -> line.startsWith("| `REDIS_POOL_ENABLED`"))
+                .findFirst().orElseThrow(() -> new AssertionError("No REDIS_POOL_ENABLED row in README"));
+        assertThat(poolRow.strip()).endsWith("`false` |");
+        assertThat(readme)
+                .contains("BLPOP")
+                .contains("MULTI/EXEC")
+                .contains("/actuator/health/readiness")
+                .contains("8081")
+                .contains("REDIS_TCP_USER_TIMEOUT")
+                .contains("REDIS_LIVE_TESTS")
+                .doesNotContain("Connection Pooling: max 16");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> deploymentContainer() throws IOException {
+        Map<String, Object> podSpec = section(section(section(loadSingle("ocp/03-deployment.yaml"), "spec"),
+                "template"), "spec");
+        return ((List<Map<String, Object>>) podSpec.get("containers")).get(0);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object managementContainerPort(Map<String, Object> container) {
+        return ((List<Map<String, Object>>) container.get("ports")).stream()
+                .filter(port -> "management".equals(port.get("name")))
+                .findFirst().orElseThrow(() -> new AssertionError("No container port named management"))
+                .get("containerPort");
+    }
+
     private static String readme() throws IOException {
         return Files.readString(Path.of("README.md"), StandardCharsets.UTF_8);
     }

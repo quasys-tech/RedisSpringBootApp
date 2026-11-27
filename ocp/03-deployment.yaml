@@ -34,6 +34,10 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
+            # Özel yönetim portu (Actuator): Service ve Route bu portu dışarı açmaz
+            - name: management
+              containerPort: 8081
+              protocol: TCP
           # Çevre değişkenleri: Password Secret'tan, diğer tüm ayarlar ConfigMap'ten okunur
           envFrom:
             - configMapRef:
@@ -52,20 +56,22 @@ spec:
             limits:
               cpu: 1000m
               memory: 1024Mi
-          # Liveness Probe: Pod'un canlılığını denetler (Kilitlenme durumunda restart eder)
+          # Liveness Probe: Pod'un canlılığını denetler (Kilitlenme durumunda restart eder).
+          # Redis'e bağlı değildir: Redis kapalıyken pod yeniden başlatılmaz.
           livenessProbe:
             httpGet:
-              path: /api/health
-              port: 8080
+              path: /actuator/health/liveness
+              port: management
             initialDelaySeconds: 30
             periodSeconds: 15
             timeoutSeconds: 5
             failureThreshold: 3
-          # Readiness Probe: Pod'un trafik almadan önce Redis bağlantısının hazır olduğunu doğrular
+          # Readiness Probe: Pod'un trafik almaya hazır olduğunu denetler.
+          # Redis'e bağlı değildir: Redis kapalıyken pod trafikte kalır, cache kaynaktan okur.
           readinessProbe:
             httpGet:
-              path: /api/health
-              port: 8080
+              path: /actuator/health/readiness
+              port: management
             initialDelaySeconds: 15
             periodSeconds: 10
             timeoutSeconds: 3
