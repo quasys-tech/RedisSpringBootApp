@@ -2,10 +2,9 @@ package com.quasys.redis;
 
 import com.jayway.jsonpath.JsonPath;
 import com.quasys.redis.support.FakeRedisServer;
+import com.quasys.redis.support.HttpTestClient;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.ResponseEntity;
@@ -36,11 +35,8 @@ class ActuatorProbesTest {
     @LocalManagementPort
     private int managementPort;
 
-    @Autowired
-    private TestRestTemplate rest;
-
     private ResponseEntity<String> get(int port, String path) {
-        return rest.getForEntity("http://localhost:" + port + path, String.class);
+        return HttpTestClient.get("http://localhost:" + port + path);
     }
 
     @Test

@@ -9,6 +9,8 @@ import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.data.redis.serializer.SerializationException;
 import testfixtures.outside.Canary;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 
@@ -52,6 +54,13 @@ class RedisJsonSerializationTest {
     }
 
     @Test
+    void readsItemWrittenBeforeUpgrade() throws Exception {
+        Object restored = RedisJsonSerialization.jsonSerializer().deserialize(itemWrittenByBoot3());
+        assertThat(restored).isInstanceOf(Item.class);
+        assertThat(restored).usingRecursiveComparison().isEqualTo(sampleItem());
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void templateUsesRestrictedSerializer() {
         RedisTemplate<String, Object> template = new RedisConfiguration(new RedisConfigurationProperties())
@@ -70,6 +79,14 @@ class RedisJsonSerializationTest {
 
     static Item sampleItem() {
         return new Item("1", "Enterprise SSD", "Hardware", 299.99, LocalDateTime.of(2026, 1, 2, 3, 4, 5));
+    }
+
+    /** Exact bytes the Boot 3.3.4 build wrote for {@link #sampleItem()} (spec C AC5). */
+    private static byte[] itemWrittenByBoot3() throws IOException {
+        try (InputStream in = RedisJsonSerializationTest.class.getResourceAsStream("/cache/item-1-written-by-boot-3.json")) {
+            assertThat(in).as("cache/item-1-written-by-boot-3.json").isNotNull();
+            return in.readAllBytes();
+        }
     }
 
     private static void assertItemRoundTrips(RedisSerializer<Object> serializer) {

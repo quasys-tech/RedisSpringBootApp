@@ -22,6 +22,8 @@ import org.springframework.data.redis.cache.RedisCacheWriter;
 import org.springframework.data.redis.core.RedisTemplate;
 import testfixtures.outside.Canary;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -31,6 +33,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -76,6 +79,21 @@ class ItemServiceCacheFallbackTest {
     }
 
     @Test
+    void cachedEntryWrittenBeforeUpgradeIsReturned(CapturedOutput output) {
+        runner.run(context -> {
+            RedisCacheWriter writer = context.getBean(RedisCacheWriter.class);
+            stubGet(writer, itemWrittenByBoot3());
+
+            Item item = context.getBean(ItemService.class).getItemById("1");
+
+            assertThat(item.getCreatedAt()).isEqualTo(LocalDateTime.of(2026, 1, 2, 3, 4, 5));
+            assertThat(item.getName()).isEqualTo("Enterprise SSD");
+            verify(writer, never()).put(eq("items"), any(byte[].class), any(byte[].class), any());
+            assertThat(output).doesNotContain("Redis Cache GET error");
+        });
+    }
+
+    @Test
     void cachedItemAndStringRoundTripThroughCache() {
         runner.run(context -> {
             RedisCacheWriter writer = context.getBean(RedisCacheWriter.class);
@@ -93,6 +111,14 @@ class ItemServiceCacheFallbackTest {
             assertThat(cache.get("b")).isNotNull();
             assertThat(cache.get("b").get()).isEqualTo("plain-value");
         });
+    }
+
+    /** Exact bytes the Boot 3.3.4 build wrote for item 1 (spec C AC5). */
+    private static byte[] itemWrittenByBoot3() throws IOException {
+        try (InputStream in = ItemServiceCacheFallbackTest.class.getResourceAsStream("/cache/item-1-written-by-boot-3.json")) {
+            assertThat(in).as("cache/item-1-written-by-boot-3.json").isNotNull();
+            return in.readAllBytes();
+        }
     }
 
     private static byte[] key(String value) {

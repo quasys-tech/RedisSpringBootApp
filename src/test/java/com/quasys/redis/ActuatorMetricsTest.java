@@ -2,11 +2,10 @@ package com.quasys.redis;
 
 import com.jayway.jsonpath.JsonPath;
 import com.quasys.redis.support.FakeRedisServer;
+import com.quasys.redis.support.HttpTestClient;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.ResponseEntity;
@@ -48,16 +47,13 @@ class ActuatorMetricsTest {
     @LocalManagementPort
     private int managementPort;
 
-    @Autowired
-    private TestRestTemplate rest;
-
     @Test
     void metricsListLettuceJvmAndHttp() {
-        ResponseEntity<String> item = rest.getForEntity("http://localhost:" + serverPort + "/api/items/1", String.class);
+        ResponseEntity<String> item = HttpTestClient.get("http://localhost:" + serverPort + "/api/items/1");
         assertThat(item.getStatusCode().value()).isEqualTo(200);
 
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
-            String body = rest.getForObject("http://localhost:" + managementPort + "/actuator/metrics", String.class);
+            String body = HttpTestClient.get("http://localhost:" + managementPort + "/actuator/metrics").getBody();
             List<String> names = JsonPath.read(body, "$.names");
             assertThat(names).contains("lettuce.command.completion", "jvm.memory.used", "http.server.requests");
         });
