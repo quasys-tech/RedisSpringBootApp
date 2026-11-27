@@ -35,6 +35,12 @@
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
+        <!-- Actuator: liveness/readiness health groups and metrics on the management port -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
         <!-- Apache Commons Pool 2 (Required for Lettuce connection pooling best practices) -->
         <dependency>
             <groupId>org.apache.commons</groupId>

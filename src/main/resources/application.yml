@@ -120,6 +120,24 @@ spring:
         users: 600      # 10 dakika
         reports: 3600   # 1 saat
 
+# Actuator on a private management port (not in the Service or Route).
+# The liveness and readiness groups do not include Redis, so pods stay up and in rotation
+# while Redis is down; /actuator/health still shows Redis.
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+      discovery:
+        enabled: false
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+
 logging:
   level:
     root: INFO
