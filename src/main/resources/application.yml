@@ -92,6 +92,12 @@ spring:
         keep-alive: true      # Ağ donanımları / Ingress router'ların bağlantıyı koparmasını önler
         tcp-no-delay: true    # Düşük gecikme süresi (Nagle algoritması kapalı)
         connect-timeout: 5000ms
+        # Keepalive idle/interval/count detect dead peers in about 60 s (30 s + 3 x 10 s).
+        # TCP_USER_TIMEOUT caps unacknowledged writes; it needs native epoll on Linux.
+        keep-alive-idle: ${REDIS_KEEPALIVE_IDLE:30s}
+        keep-alive-interval: ${REDIS_KEEPALIVE_INTERVAL:10s}
+        keep-alive-count: ${REDIS_KEEPALIVE_COUNT:3}
+        tcp-user-timeout: ${REDIS_TCP_USER_TIMEOUT:30s}
 
       # Otomatik Yeniden Bağlanma ve Canlılık Doğrulama
       auto-reconnect: true

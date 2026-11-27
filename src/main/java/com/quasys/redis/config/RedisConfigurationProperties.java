@@ -230,6 +230,10 @@ public class RedisConfigurationProperties {
         private boolean keepAlive = true;
         private boolean tcpNoDelay = true;
         private Duration connectTimeout = Duration.ofMillis(5000);
+        private Duration keepAliveIdle = Duration.ofSeconds(30);
+        private Duration keepAliveInterval = Duration.ofSeconds(10);
+        private int keepAliveCount = 3;
+        private Duration tcpUserTimeout = Duration.ofSeconds(30);
 
         public boolean isKeepAlive() {
             return keepAlive;
@@ -253,6 +257,38 @@ public class RedisConfigurationProperties {
 
         public void setConnectTimeout(Duration connectTimeout) {
             this.connectTimeout = connectTimeout;
+        }
+
+        public Duration getKeepAliveIdle() {
+            return keepAliveIdle;
+        }
+
+        public void setKeepAliveIdle(Duration keepAliveIdle) {
+            this.keepAliveIdle = keepAliveIdle;
+        }
+
+        public Duration getKeepAliveInterval() {
+            return keepAliveInterval;
+        }
+
+        public void setKeepAliveInterval(Duration keepAliveInterval) {
+            this.keepAliveInterval = keepAliveInterval;
+        }
+
+        public int getKeepAliveCount() {
+            return keepAliveCount;
+        }
+
+        public void setKeepAliveCount(int keepAliveCount) {
+            this.keepAliveCount = keepAliveCount;
+        }
+
+        public Duration getTcpUserTimeout() {
+            return tcpUserTimeout;
+        }
+
+        public void setTcpUserTimeout(Duration tcpUserTimeout) {
+            this.tcpUserTimeout = tcpUserTimeout;
         }
     }
 

@@ -41,6 +41,19 @@
             <artifactId>commons-pool2</artifactId>
         </dependency>
 
+        <!-- Netty native epoll: Lettuce uses it automatically on Linux; needed for TCP_USER_TIMEOUT.
+             Needs glibc (see Dockerfile). Version from the Spring Boot BOM. -->
+        <dependency>
+            <groupId>io.netty</groupId>
+            <artifactId>netty-transport-native-epoll</artifactId>
+            <classifier>linux-x86_64</classifier>
+        </dependency>
+        <dependency>
+            <groupId>io.netty</groupId>
+            <artifactId>netty-transport-native-epoll</artifactId>
+            <classifier>linux-aarch_64</classifier>
+        </dependency>
+
         <!-- Jackson Databind & Java Time for JSON Serialization -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>

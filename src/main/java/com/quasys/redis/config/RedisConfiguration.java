@@ -5,6 +5,7 @@ import io.lettuce.core.SocketOptions;
 import io.lettuce.core.cluster.ClusterClientOptions;
 import io.lettuce.core.cluster.ClusterTopologyRefreshOptions;
 import io.lettuce.core.SslOptions;
+import io.lettuce.core.resource.EpollProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -132,6 +133,28 @@ public class RedisConfiguration {
     }
 
     /**
+     * Builds the socket options: connect timeout, TCP_NODELAY, keepalive idle/interval/count, and
+     * TCP_USER_TIMEOUT. Lettuce can apply TCP_USER_TIMEOUT only on native epoll (and logs a WARN on
+     * every connect otherwise), so it is enabled only when {@code nativeEpoll} is true.
+     */
+    static SocketOptions buildSocketOptions(RedisConfigurationProperties.SocketProperties socket, boolean nativeEpoll) {
+        return SocketOptions.builder()
+                .connectTimeout(socket.getConnectTimeout())
+                .tcpNoDelay(socket.isTcpNoDelay())
+                .keepAlive(SocketOptions.KeepAliveOptions.builder()
+                        .enable(socket.isKeepAlive())
+                        .idle(socket.getKeepAliveIdle())
+                        .interval(socket.getKeepAliveInterval())
+                        .count(socket.getKeepAliveCount())
+                        .build())
+                .tcpUserTimeout(SocketOptions.TcpUserTimeoutOptions.builder()
+                        .enable(nativeEpoll)
+                        .tcpUserTimeout(socket.getTcpUserTimeout())
+                        .build())
+                .build();
+    }
+
+    /**
      * Resolves how the Redis server's TLS certificate is verified and logs the active mode once.
      * The CA comes from the SSL bundle named by {@code spring.data.redis.ssl.bundle} when that bundle
      * has a trust store (a PEM CA file), otherwise from the JVM default trust store.
@@ -186,12 +209,15 @@ public class RedisConfiguration {
                 }
             }
 
-            // Socket tuning
-            SocketOptions socketOptions = SocketOptions.builder()
-                    .keepAlive(properties.getSocket().isKeepAlive())
-                    .tcpNoDelay(properties.getSocket().isTcpNoDelay())
-                    .connectTimeout(properties.getSocket().getConnectTimeout())
-                    .build();
+            // Socket tuning: keepalive probes, and TCP_USER_TIMEOUT only where native epoll can apply it
+            boolean nativeEpoll = EpollProvider.isAvailable();
+            SocketOptions socketOptions = buildSocketOptions(properties.getSocket(), nativeEpoll);
+            if (nativeEpoll) {
+                log.info("Redis client transport: native epoll; TCP_USER_TIMEOUT {} is active.",
+                        properties.getSocket().getTcpUserTimeout());
+            } else {
+                log.warn("Redis client transport: NIO (native epoll not available); TCP_USER_TIMEOUT is inactive.");
+            }
 
             // SSL & SNI configuration
             SslOptions sslOptions = null;
