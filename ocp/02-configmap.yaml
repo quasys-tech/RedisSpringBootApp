@@ -57,7 +57,9 @@ data:
   # ============================================================================
   # Lettuce Client & Havuz (Pool) Yönetimi
   # ============================================================================
-  REDIS_POOL_ENABLED: "true"
+  # Varsayılan kapalı: tek multiplexed bağlantı. Yalnızca bloklayan komutlar (BLPOP, XREAD BLOCK)
+  # ve MULTI/EXEC transaction'ları için "true" yapın.
+  REDIS_POOL_ENABLED: "false"
   REDIS_RECONNECT_DELAY_MAX: "30s"
 
   # ============================================================================

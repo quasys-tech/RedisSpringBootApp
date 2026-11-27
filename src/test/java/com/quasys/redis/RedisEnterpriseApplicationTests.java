@@ -17,9 +17,7 @@ class RedisEnterpriseApplicationTests {
         org.junit.jupiter.api.Assertions.assertNotNull(connectionFactory);
         if (connectionFactory instanceof org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory lettuceFactory) {
             boolean isPooled = lettuceFactory.getClientConfiguration() instanceof org.springframework.data.redis.connection.lettuce.LettucePoolingClientConfiguration;
-            org.junit.jupiter.api.Assertions.assertTrue(isPooled, "Lettuce connection pooling should be enabled");
-            org.junit.jupiter.api.Assertions.assertNotNull(redisProperties.getLettuce().getPool());
-            org.junit.jupiter.api.Assertions.assertEquals(16, redisProperties.getLettuce().getPool().getMaxActive());
+            org.junit.jupiter.api.Assertions.assertFalse(isPooled, "Lettuce connection pooling should be off by default");
         }
     }
 

@@ -72,7 +72,9 @@ spring:
       lettuce:
         shutdown-timeout: 2000ms
         pool:
-          enabled: ${REDIS_POOL_ENABLED:true} # true: Commons Pool 2 havuzu, false: Lettuce varsayılan multiplexing tek bağlantı
+          # Off by default: one multiplexed connection. Turn on only for blocking commands
+          # (BLPOP, XREAD BLOCK) and MULTI/EXEC transactions.
+          enabled: ${REDIS_POOL_ENABLED:false}
           max-active: 16       # Maksimum aktif bağlantı
           max-idle: 8         # Havuzda tutulacak maksimum boşta bağlantı
           min-idle: 2         # Havuzda tutulacak minimum boşta bağlantı

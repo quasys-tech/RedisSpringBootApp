@@ -65,6 +65,12 @@ class ShippedConfigTest {
     }
 
     @Test
+    void configMapDisablesPoolingByDefault() throws IOException {
+        Map<String, Object> data = section(loadSingle("ocp/02-configmap.yaml"), "data");
+        assertThat(data.get("REDIS_POOL_ENABLED")).isEqualTo("false");
+    }
+
+    @Test
     void secretsHoldPlaceholdersOnly() throws IOException {
         List<Map<String, Object>> secrets = loadAll("ocp/01-secret.yaml");
 
