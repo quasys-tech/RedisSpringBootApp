@@ -5,13 +5,16 @@ import io.lettuce.core.SocketOptions;
 import io.lettuce.core.cluster.ClusterClientOptions;
 import io.lettuce.core.cluster.ClusterTopologyRefreshOptions;
 import io.lettuce.core.SslOptions;
+import io.lettuce.core.metrics.MicrometerCommandLatencyRecorder;
+import io.lettuce.core.metrics.MicrometerOptions;
 import io.lettuce.core.resource.EpollProvider;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.data.redis.LettuceClientConfigurationBuilderCustomizer;
-import org.springframework.boot.autoconfigure.data.redis.RedisConnectionDetails;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.LettuceClientConfigurationBuilderCustomizer;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisConnectionDetails;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.boot.ssl.SslBundle;
 import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.Bean;
@@ -39,7 +42,7 @@ import java.util.List;
  * 5. Production-grade JSON serialization with Java 8/modern date/time support
  */
 import io.lettuce.core.resource.Delay;
-import org.springframework.boot.autoconfigure.data.redis.ClientResourcesBuilderCustomizer;
+import org.springframework.boot.data.redis.autoconfigure.ClientResourcesBuilderCustomizer;
 
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
@@ -71,6 +74,19 @@ public class RedisConfiguration {
     }
 
     /**
+     * Records Lettuce command latencies in Micrometer.
+     * Boot 4 no longer auto-configures Lettuce command latency metrics; it only adds the observation
+     * timer {@code lettuce}. This keeps the {@code lettuce.command.completion} and
+     * {@code lettuce.command.firstresponse} metrics. Without a {@link MeterRegistry} (plain context
+     * tests) it does nothing.
+     */
+    @Bean
+    public ClientResourcesBuilderCustomizer lettuceCommandLatencyRecorderCustomizer(ObjectProvider<MeterRegistry> meterRegistry) {
+        return builder -> meterRegistry.ifAvailable(registry ->
+                builder.commandLatencyRecorder(new MicrometerCommandLatencyRecorder(registry, MicrometerOptions.create())));
+    }
+
+    /**
      * Dynamic Redis Connection Details supporting seamless switching between Cluster and Standalone modes.
      * When cluster nodes are configured (e.g. from Kubernetes/OpenShift ConfigMap via REDIS_CLUSTER_NODES),
      * Cluster connection details are provided.
@@ -78,10 +94,10 @@ public class RedisConfiguration {
      * it falls back to Standalone connection details (host and port) gracefully without error.
      */
     @Bean
-    public RedisConnectionDetails redisConnectionDetails(RedisProperties redisProperties) {
+    public DataRedisConnectionDetails redisConnectionDetails(DataRedisProperties redisProperties) {
         // Fail at startup, not on first use, when no Redis endpoint is configured.
         requireRedisHost(redisProperties.getHost());
-        return new RedisConnectionDetails() {
+        return new DataRedisConnectionDetails() {
             @Override
             public String getUsername() {
                 return redisProperties.getUsername();
@@ -160,7 +176,7 @@ public class RedisConfiguration {
      * has a trust store (a PEM CA file), otherwise from the JVM default trust store.
      */
     @Bean
-    public RedisTlsSettings redisTlsSettings(RedisProperties redisProperties, ObjectProvider<SslBundles> sslBundles) {
+    public RedisTlsSettings redisTlsSettings(DataRedisProperties redisProperties, ObjectProvider<SslBundles> sslBundles) {
         String bundleName = redisProperties.getSsl().getBundle();
         SslBundle trustBundle = StringUtils.hasText(bundleName) ? sslBundles.getObject().getBundle(bundleName) : null;
         RedisTlsSettings settings = RedisTlsSettings.resolve(properties.getSsl(), trustBundle, bundleName);
@@ -179,7 +195,7 @@ public class RedisConfiguration {
         return settings;
     }
 
-    private boolean isSslEnabled(RedisProperties redisProperties) {
+    private boolean isSslEnabled(DataRedisProperties redisProperties) {
         return properties.getSsl().isEnabled()
                 || (redisProperties.getSsl() != null && redisProperties.getSsl().isEnabled());
     }
@@ -194,7 +210,7 @@ public class RedisConfiguration {
      */
     @Bean
     public LettuceClientConfigurationBuilderCustomizer lettuceClientConfigurationBuilderCustomizer(
-            RedisProperties redisProperties, RedisTlsSettings tlsSettings) {
+            DataRedisProperties redisProperties, RedisTlsSettings tlsSettings) {
         return clientConfigurationBuilder -> {
             log.info("Configuring Lettuce client with production best practices...");
 

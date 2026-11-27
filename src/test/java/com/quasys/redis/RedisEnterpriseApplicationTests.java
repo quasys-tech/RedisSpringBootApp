@@ -10,7 +10,7 @@ class RedisEnterpriseApplicationTests {
     private org.springframework.data.redis.connection.RedisConnectionFactory connectionFactory;
 
     @org.springframework.beans.factory.annotation.Autowired
-    private org.springframework.boot.autoconfigure.data.redis.RedisProperties redisProperties;
+    private org.springframework.boot.data.redis.autoconfigure.DataRedisProperties redisProperties;
 
     @Test
     void contextLoads() {
@@ -68,7 +68,7 @@ class RedisEnterpriseApplicationTests {
     }
 
     @org.springframework.beans.factory.annotation.Autowired
-    private org.springframework.boot.autoconfigure.data.redis.RedisConnectionDetails redisConnectionDetails;
+    private org.springframework.boot.data.redis.autoconfigure.DataRedisConnectionDetails redisConnectionDetails;
 
     @Test
     void testRedisConnectionDetails() {

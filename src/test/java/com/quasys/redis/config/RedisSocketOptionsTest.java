@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAutoConfiguration;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.autoconfigure.ssl.SslAutoConfiguration;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
@@ -33,7 +33,7 @@ class RedisSocketOptionsTest {
     private static final AutoConfigurations AUTO_CONFIGS = AutoConfigurations.of(
             ConfigurationPropertiesAutoConfiguration.class,
             SslAutoConfiguration.class,
-            RedisAutoConfiguration.class);
+            DataRedisAutoConfiguration.class);
 
     private final ApplicationContextRunner ymlRunner = new ApplicationContextRunner()
             .withInitializer(new ConfigDataApplicationContextInitializer())

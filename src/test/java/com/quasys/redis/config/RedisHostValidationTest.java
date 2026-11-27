@@ -3,8 +3,8 @@ package com.quasys.redis.config;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAutoConfiguration;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
-import org.springframework.boot.autoconfigure.data.redis.RedisConnectionDetails;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisConnectionDetails;
 import org.springframework.boot.autoconfigure.ssl.SslAutoConfiguration;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -23,7 +23,7 @@ class RedisHostValidationTest {
             .withConfiguration(AutoConfigurations.of(
                     ConfigurationPropertiesAutoConfiguration.class,
                     SslAutoConfiguration.class,
-                    RedisAutoConfiguration.class))
+                    DataRedisAutoConfiguration.class))
             .withUserConfiguration(RedisConfigurationProperties.class, RedisConfiguration.class);
 
     @Test
@@ -46,7 +46,7 @@ class RedisHostValidationTest {
     void redisHostSetStartsContext() {
         runner.withSystemProperties("REDIS_HOST=redis.test.example").run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context.getBean(RedisConnectionDetails.class).getStandalone().getHost())
+            assertThat(context.getBean(DataRedisConnectionDetails.class).getStandalone().getHost())
                     .isEqualTo("redis.test.example");
         });
     }

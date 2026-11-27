@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAutoConfiguration;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.autoconfigure.ssl.SslAutoConfiguration;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -51,7 +51,7 @@ class ShippedConfigTest {
                 .withConfiguration(AutoConfigurations.of(
                         ConfigurationPropertiesAutoConfiguration.class,
                         SslAutoConfiguration.class,
-                        RedisAutoConfiguration.class))
+                        DataRedisAutoConfiguration.class))
                 .withUserConfiguration(RedisConfigurationProperties.class, RedisConfiguration.class)
                 .withSystemProperties(systemProperties)
                 .run(context -> {
@@ -110,7 +110,7 @@ class ShippedConfigTest {
         assertThat(matcher.find()).as("<java.version> in pom.xml").isTrue();
 
         String readme = readme();
-        assertThat(readme).contains("Java " + matcher.group(1)).doesNotContain("Java 21");
+        assertThat(readme).contains("Java " + matcher.group(1)).doesNotContain("Java 17");
     }
 
     @Test

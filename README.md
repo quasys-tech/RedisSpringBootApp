@@ -82,7 +82,7 @@ Redis Enterprise veritabanları iki farklı mimaride çalışabilir:
 ## 🚀 Projeyi Çalıştırma
 
 ### Gereksinimler
-* Java 17 (build'in `java.version` değeri)
+* Java 21 (build'in `java.version` değeri)
 * Maven 3.9+
 
 ### Derleme (Build)

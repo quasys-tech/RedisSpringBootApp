@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.connection.RedisKeyCommands;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.ScanOptions;
 
@@ -41,8 +42,10 @@ class CacheClearScanTest {
         when(cursor.hasNext()).thenAnswer(invocation -> iterator.hasNext());
         when(cursor.next()).thenAnswer(invocation -> iterator.next());
 
+        RedisKeyCommands keyCommands = mock(RedisKeyCommands.class);
+        when(keyCommands.scan(any(ScanOptions.class))).thenReturn(cursor);
         RedisConnection connection = mock(RedisConnection.class);
-        when(connection.scan(any(ScanOptions.class))).thenReturn(cursor);
+        when(connection.keyCommands()).thenReturn(keyCommands);
         RedisConnectionFactory factory = mock(RedisConnectionFactory.class);
         when(factory.getConnection()).thenReturn(connection);
 
@@ -53,13 +56,13 @@ class CacheClearScanTest {
         new CacheConfiguration(properties).cacheManager(factory).getCache("items").clear();
 
         ArgumentCaptor<ScanOptions> scanOptions = ArgumentCaptor.forClass(ScanOptions.class);
-        verify(connection, times(1)).scan(scanOptions.capture());
+        verify(keyCommands, times(1)).scan(scanOptions.capture());
         assertThat(scanOptions.getValue().getCount()).isEqualTo(1000L);
         assertThat(scanOptions.getValue().getPattern()).isEqualTo("items:*");
 
         // Mockito 5 captures a varargs call as a whole when the captor has the array type
         ArgumentCaptor<byte[][]> deleted = ArgumentCaptor.forClass(byte[][].class);
-        verify(connection, times(3)).del(deleted.capture());
+        verify(keyCommands, times(3)).del(deleted.capture());
         assertThat(deleted.getAllValues()).extracting(batch -> batch.length).containsExactly(1000, 1000, 500);
         List<String> deletedKeys = deleted.getAllValues().stream()
                 .flatMap(Arrays::stream)
@@ -67,6 +70,6 @@ class CacheClearScanTest {
                 .collect(Collectors.toList());
         assertThat(deletedKeys).hasSize(2500).doesNotHaveDuplicates();
 
-        verify(connection, never()).keys(any(byte[].class));
+        verify(keyCommands, never()).keys(any(byte[].class));
     }
 }

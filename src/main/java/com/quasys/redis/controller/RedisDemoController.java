@@ -5,7 +5,7 @@ import com.quasys.redis.model.Item;
 import com.quasys.redis.service.ItemService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.ResponseEntity;
@@ -29,12 +29,12 @@ public class RedisDemoController {
     private final ItemService itemService;
     private final RedisTemplate<String, Object> redisTemplate;
     private final RedisConfigurationProperties properties;
-    private final RedisProperties redisProperties;
+    private final DataRedisProperties redisProperties;
 
     public RedisDemoController(ItemService itemService,
                                RedisTemplate<String, Object> redisTemplate,
                                RedisConfigurationProperties properties,
-                               RedisProperties redisProperties) {
+                               DataRedisProperties redisProperties) {
         this.itemService = itemService;
         this.redisTemplate = redisTemplate;
         this.properties = properties;

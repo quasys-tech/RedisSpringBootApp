@@ -5,7 +5,7 @@ import com.quasys.redis.service.ItemService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAutoConfiguration;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.autoconfigure.ssl.SslAutoConfiguration;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
@@ -28,7 +28,7 @@ class RedisPoolingDefaultsTest {
             .withConfiguration(AutoConfigurations.of(
                     ConfigurationPropertiesAutoConfiguration.class,
                     SslAutoConfiguration.class,
-                    RedisAutoConfiguration.class))
+                    DataRedisAutoConfiguration.class))
             .withUserConfiguration(RedisConfigurationProperties.class, RedisConfiguration.class,
                     ItemService.class, RedisDemoController.class)
             .withSystemProperties("REDIS_HOST=redis.test.example", "REDIS_SSL_ENABLED=false");

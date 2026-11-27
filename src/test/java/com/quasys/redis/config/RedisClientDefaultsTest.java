@@ -5,8 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAutoConfiguration;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
-import org.springframework.boot.autoconfigure.data.redis.RedisConnectionDetails;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisConnectionDetails;
 import org.springframework.boot.autoconfigure.ssl.SslAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -25,7 +25,7 @@ class RedisClientDefaultsTest {
             .withConfiguration(AutoConfigurations.of(
                     ConfigurationPropertiesAutoConfiguration.class,
                     SslAutoConfiguration.class,
-                    RedisAutoConfiguration.class))
+                    DataRedisAutoConfiguration.class))
             .withUserConfiguration(RedisConfigurationProperties.class, RedisConfiguration.class)
             .withPropertyValues(
                     "spring.data.redis.host=redis.test.example",
@@ -52,7 +52,7 @@ class RedisClientDefaultsTest {
     void noClusterNodesMeansSingleEndpointMode(CapturedOutput output) {
         runner.withPropertyValues("spring.data.redis.cluster.nodes=").run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context.getBean(RedisConnectionDetails.class).getCluster()).isNull();
+            assertThat(context.getBean(DataRedisConnectionDetails.class).getCluster()).isNull();
             assertThat(context.getBean(LettuceConnectionFactory.class).isClusterAware()).isFalse();
             assertThat(output).contains("Single endpoint / Standalone proxy mode is configured.");
         });
