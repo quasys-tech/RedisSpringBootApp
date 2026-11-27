@@ -13,7 +13,7 @@ import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.cache.RedisCacheWriter;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
@@ -58,7 +58,7 @@ public class CacheConfiguration implements CachingConfigurer {
      */
     public RedisCacheManager createCacheManager(RedisCacheWriter cacheWriter) {
         // JSON values with java.time support; only com.quasys types may be created when reading
-        GenericJackson2JsonRedisSerializer jsonSerializer = RedisJsonSerialization.jsonSerializer();
+        GenericJacksonJsonRedisSerializer jsonSerializer = RedisJsonSerialization.jsonSerializer();
 
         String keyPrefix = properties.getNormalizedKeyPrefix();
         log.info("Configuring Redis cache with global key prefix: '{}'", keyPrefix);

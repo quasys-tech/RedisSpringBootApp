@@ -1,7 +1,7 @@
 package com.quasys.redis.config;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
-import org.springframework.lang.Nullable;
 import org.springframework.util.StringUtils;
 
 import java.nio.charset.Charset;
@@ -40,7 +40,7 @@ public class PrefixStringRedisSerializer extends StringRedisSerializer {
     }
 
     @Override
-    public String deserialize(@Nullable byte[] bytes) {
+    public String deserialize(byte @Nullable [] bytes) {
         String string = super.deserialize(bytes);
         if (string != null && StringUtils.hasText(prefix) && string.startsWith(prefix)) {
             return string.substring(prefix.length());

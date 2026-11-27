@@ -133,7 +133,7 @@ class RedisTlsConfigurationTest {
     }
 
     private static boolean verifyPeer(AssertableApplicationContext context) {
-        return context.getBean(LettuceConnectionFactory.class).getClientConfiguration().isVerifyPeer();
+        return context.getBean(LettuceConnectionFactory.class).getClientConfiguration().getVerifyMode() != io.lettuce.core.SslVerifyMode.NONE;
     }
 
     private static X509TrustManager firstX509(TrustManagerFactory factory) {

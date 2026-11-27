@@ -60,7 +60,7 @@ Redis Enterprise veritabanları iki farklı mimaride çalışabilir:
 ### 5. Spring Cache Abstraction Best Practices
 * **Varsayılan ve Cache Bazlı TTL**: Belleğin sınırsız büyümesini ve OOM hatalarını engellemek için her cache grubu için TTL (`items`: 5dk, `users`: 10dk, `reports`: 1 saat) tanımlanmıştır.
 * **Null Value Caching Koruması**: Cache penetration/pollution risklerine karşı null değerlerin varsayılanda önbelleğe alınması engellenmiştir.
-* **Güvenli JSON Serileştirme**: Güvensiz ve okunaksız Java default serialization (`JdkSerializationRedisSerializer`) yerine `GenericJackson2JsonRedisSerializer` + `JavaTimeModule` konfigüre edilmiştir. Redis'ten okunan JSON'daki tip bilgisi (`@class`) yalnızca `com.quasys.` paketlerindeki sınıflara izin verir; veritabanına yazabilen biri uygulamaya başka bir sınıf (JDK veya kütüphane sınıfı) oluşturtamaz.
+* **Güvenli JSON Serileştirme**: Güvensiz ve okunaksız Java default serialization (`JdkSerializationRedisSerializer`) yerine `GenericJacksonJsonRedisSerializer` (Jackson 3, `java.time` desteği yerleşik) konfigüre edilmiştir. Redis'ten okunan JSON'daki tip bilgisi (`@class`) yalnızca `com.quasys.` paketlerindeki sınıflara izin verir; veritabanına yazabilen biri uygulamaya başka bir sınıf (JDK veya kütüphane sınıfı) oluşturtamaz.
 * **Graceful Degradation (`CacheErrorHandler`)**: Redis geçici olarak erişilemez olduğunda veya failover sırasında HTTP 500 hatası vermek yerine hata loglanır ve sistem doğrudan veri tabanına / kaynak servise düşerek (fallback) çalışmaya kesintisiz devam eder.
 * **Cache temizleme `SCAN` ile**: Bir cache'in tamamı temizlenirken anahtarlar 1000'lik `SCAN` partileriyle bulunup silinir; `KEYS` asla gönderilmez.
 

@@ -21,7 +21,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 import org.springframework.util.StringUtils;
 
@@ -278,7 +278,6 @@ public class RedisConfiguration {
             if (isCluster) {
                 log.info("Cluster nodes configured. Applying ClusterTopologyRefreshOptions.");
                 ClusterTopologyRefreshOptions topologyRefreshOptions = ClusterTopologyRefreshOptions.builder()
-                        .enableAllAdaptiveRefreshTriggers() // Refreshes on MOVED, ASK, PERSISTENT_RECONNECTS, UNCOVERED_SLOT
                         .enablePeriodicRefresh(properties.getTopologyRefresh().getPeriodicRefreshInterval())
                         .dynamicRefreshSources(properties.getTopologyRefresh().isDynamicRefreshSources())
                         .build();
@@ -317,9 +316,9 @@ public class RedisConfiguration {
     /**
      * Best practice RedisTemplate configuration:
      * - Keys: UTF-8 String serializer
-     * - Values: shared JSON serializer (JavaTimeModule, only com.quasys types deserialized)
+     * - Values: shared Jackson 3 JSON serializer (java.time built in, only com.quasys types deserialized)
      * - Hash Keys: UTF-8 String serializer
-     * - Hash Values: Generic Jackson 2 JSON serializer
+     * - Hash Values: the same shared Jackson 3 JSON serializer
      */
     @Bean
     public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory connectionFactory) {
@@ -327,7 +326,7 @@ public class RedisConfiguration {
         template.setConnectionFactory(connectionFactory);
 
         // JSON values with java.time support; only com.quasys types may be created when reading
-        GenericJackson2JsonRedisSerializer jsonSerializer = RedisJsonSerialization.jsonSerializer();
+        GenericJacksonJsonRedisSerializer jsonSerializer = RedisJsonSerialization.jsonSerializer();
         PrefixStringRedisSerializer prefixKeySerializer = new PrefixStringRedisSerializer(properties.getNormalizedKeyPrefix());
         StringRedisSerializer standardStringSerializer = new StringRedisSerializer();
 

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.data.redis.serializer.SerializationException;
 import testfixtures.outside.Canary;
@@ -51,6 +52,11 @@ class RedisJsonSerializationTest {
     @Test
     void plainStringRoundTrips() {
         assertStringRoundTrips(RedisJsonSerialization.jsonSerializer());
+    }
+
+    @Test
+    void jsonSerializerIsJackson3() {
+        assertThat(RedisJsonSerialization.jsonSerializer()).isInstanceOf(GenericJacksonJsonRedisSerializer.class);
     }
 
     @Test

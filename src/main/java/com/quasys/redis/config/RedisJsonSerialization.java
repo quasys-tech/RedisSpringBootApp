@@ -1,11 +1,7 @@
 package com.quasys.redis.config;
 
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
+import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 
 /**
  * The single JSON serializer for values stored in Redis, shared by the cache manager and the
@@ -19,7 +15,9 @@ import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSeriali
  *
  * <p>Upgrade note: entries written by older versions that name another class fail to deserialize.
  * On a cache read the cache error handler treats that as a miss, the method reads from the source
- * and the entry is rewritten in the current format; nothing has to be flushed.
+ * and the entry is rewritten in the current format; nothing has to be flushed. The Jackson 3
+ * serializer writes the same {@code @class} format as the Jackson 2 serializer it replaced, so
+ * entries written before the Spring Boot 4 upgrade stay readable.
  */
 public final class RedisJsonSerialization {
 
@@ -29,15 +27,9 @@ public final class RedisJsonSerialization {
     private RedisJsonSerialization() {
     }
 
-    public static GenericJackson2JsonRedisSerializer jsonSerializer() {
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        objectMapper.activateDefaultTyping(
-                BasicPolymorphicTypeValidator.builder().allowIfSubType(ALLOWED_TYPE_PREFIX).build(),
-                ObjectMapper.DefaultTyping.NON_FINAL,
-                JsonTypeInfo.As.PROPERTY
-        );
-        return new GenericJackson2JsonRedisSerializer(objectMapper);
+    public static GenericJacksonJsonRedisSerializer jsonSerializer() {
+        return GenericJacksonJsonRedisSerializer.builder()
+                .enableDefaultTyping(BasicPolymorphicTypeValidator.builder().allowIfSubType(ALLOWED_TYPE_PREFIX).build())
+                .build();
     }
 }
