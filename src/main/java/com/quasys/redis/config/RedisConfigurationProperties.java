@@ -62,10 +62,11 @@ public class RedisConfigurationProperties {
     private String keyPrefix = "quasys:";
 
     /**
-     * Redis protocol version ("RESP2" or "RESP3").
-     * Defaults to "RESP2" to prevent 'CLIENT SETINFO' NOPERM failures on ACL-restricted accounts.
+     * Redis protocol version ("RESP2" or "RESP3"). Defaults to "RESP3".
+     * ACL-restricted users need the connection permissions listed in the README (HELLO, PING,
+     * CLIENT SETINFO); set "RESP2" only if those cannot be granted.
      */
-    private String protocol = "RESP2";
+    private String protocol = "RESP3";
 
     public Duration getReconnectDelayMax() {
         return reconnectDelayMax;

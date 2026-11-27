@@ -47,8 +47,9 @@ spring:
       # Boş bırakılırsa ("") prefix uygulanmaz.
       key-prefix: ${REDIS_KEY_PREFIX:}
 
-      # Redis Protokol Sürümü (RESP2 veya RESP3)
-      # ACL kısıtlı kullanıcılarda Lettuce'ın 'CLIENT SETINFO' komutu gönderip NOPERM hatası almasını önlemek için RESP2 önerilir.
+      # Redis protocol version (RESP3 or RESP2). RESP3 is the default.
+      # ACL-restricted users need +hello, +ping and +client|setinfo (or +@connection), see the README;
+      # set RESP2 only if those permissions cannot be granted.
       protocol: ${REDIS_PROTOCOL:RESP3}
 
       # TLS/SSL ve SNI (Server Name Indication) Ayarları
